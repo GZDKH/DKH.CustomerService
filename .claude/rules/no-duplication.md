@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.claude/shared-rules/no-duplication.md
+../shared-rules/no-duplication.md

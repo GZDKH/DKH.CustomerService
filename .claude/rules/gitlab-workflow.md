@@ -1,0 +1,1 @@
+../shared-rules/gitlab-workflow.md

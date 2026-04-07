@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.claude/shared-rules/build-dotnet.md
+../shared-rules/build-gates.md

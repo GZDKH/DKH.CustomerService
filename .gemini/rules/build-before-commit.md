@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.gemini/shared-rules/build-dotnet.md
+../../../../agents/DKH.AgentRules/.gemini/shared-rules/build-gates.md

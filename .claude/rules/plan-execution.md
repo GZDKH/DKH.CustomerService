@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.claude/shared-rules/plan-execution.md
+../shared-rules/plan-execution.md

@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.gemini/shared-rules/platform-release.md
+../../../../agents/DKH.AgentRules/.gemini/shared-rules/platform-release.md

@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.claude/shared-rules/ralph-loop.md
+../shared-rules/ralph-loop.md

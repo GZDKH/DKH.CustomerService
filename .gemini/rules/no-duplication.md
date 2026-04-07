@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.gemini/shared-rules/no-duplication.md
+../../../../agents/DKH.AgentRules/.gemini/shared-rules/no-duplication.md

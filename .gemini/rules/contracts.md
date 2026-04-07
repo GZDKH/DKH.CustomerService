@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.gemini/shared-rules/contracts.md
+../../../../agents/DKH.AgentRules/.gemini/shared-rules/contracts.md
