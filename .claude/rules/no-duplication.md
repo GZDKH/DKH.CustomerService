@@ -1,1 +1,1 @@
-../shared-rules/no-duplication.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/no-duplication.md

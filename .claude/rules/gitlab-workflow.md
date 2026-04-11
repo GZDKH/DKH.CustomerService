@@ -1,1 +1,1 @@
-../shared-rules/gitlab-workflow.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/gitlab-workflow.md

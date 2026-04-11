@@ -1,1 +1,1 @@
-../shared-rules/plan-execution.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/plan-execution.md

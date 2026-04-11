@@ -1,1 +1,1 @@
-../shared-rules/security.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/security.md

@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.claude/hooks/notify-macos.sh
+../../../../agents/DKH.AgentRules/hooks/notify-macos.sh

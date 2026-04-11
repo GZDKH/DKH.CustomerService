@@ -1,1 +1,1 @@
-../shared-rules/contracts.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/contracts.md

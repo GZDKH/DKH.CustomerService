@@ -158,6 +158,30 @@
           {
             "type": "command",
             "command": ".claude/hooks/block-co-authored-by.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit*)",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/block-commit-wrong-branch.sh\" ] || bash \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/block-commit-wrong-branch.sh\"",
+            "statusMessage": "Branch safety check..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(git *)",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/block-destructive-git.sh\" ] || bash \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/block-destructive-git.sh\"",
+            "statusMessage": "Destructive command check..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(git push*)",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/block-push-main.sh\" ] || bash \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/block-push-main.sh\"",
+            "statusMessage": "Push safety check..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit*)",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/check-issue-in-branch.sh\" ] || bash \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/check-issue-in-branch.sh\"",
+            "statusMessage": "Checking issue in branch..."
           }
         ]
       }
@@ -168,7 +192,29 @@
         "hooks": [
           {
             "type": "command",
+            "command": ".claude/hooks/suggest-skills.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit*)",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"REMINDER: Code was committed. Run /simplify to review code quality and reuse before creating MR.\"}}'",
+            "statusMessage": "Checking commit..."
+          },
+          {
+            "type": "command",
             "command": "if [ $exit_code -ne 0 ]; then echo 'Command failed with exit code: '$exit_code; fi"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git pull*)",
+            "command": "jq -r '.tool_input.command // \"\"' | grep -q 'main' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"REMINDER: Main was pulled. Run /clean_gone to cleanup merged local branches.\"}}' || true",
+            "statusMessage": "Checking pull main..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(git push*)",
+            "command": "jq -r '.tool_input.command // \"\"' | grep -q 'merge_request.create' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"REMINDER: MR is being created. Consider running /code-review to catch issues before merge.\"}}' || true",
+            "statusMessage": "Checking MR push..."
           }
         ]
       }
@@ -191,6 +237,15 @@
           {
             "type": "command",
             "command": ".claude/hooks/post-compact-context.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/session-workflow-reminder.sh\" ] || bash \"$CLAUDE_PROJECT_DIR/../../agents/DKH.AgentRules/hooks/session-workflow-reminder.sh\""
           }
         ]
       }

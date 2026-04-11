@@ -1,1 +1,1 @@
-../shared-rules/build-gates.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/build-gates.md

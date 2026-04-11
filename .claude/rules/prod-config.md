@@ -1,1 +1,1 @@
-../shared-rules/prod-config.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/prod-config.md

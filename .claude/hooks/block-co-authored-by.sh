@@ -1,1 +1,1 @@
-../../../../libraries/DKH.Architecture/.claude/hooks/block-co-authored-by.sh
+../../../../agents/DKH.AgentRules/hooks/block-co-authored-by.sh

@@ -1,1 +1,1 @@
-../shared-rules/prod-debugging.md
+../../../../agents/DKH.AgentRules/.claude/shared-rules/prod-debugging.md
