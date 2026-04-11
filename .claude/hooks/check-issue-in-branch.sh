@@ -1,0 +1,1 @@
+../../../../agents/DKH.AgentRules/hooks/check-issue-in-branch.sh

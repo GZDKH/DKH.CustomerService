@@ -1,0 +1,1 @@
+../../../../agents/DKH.AgentRules/skills/config-sync/SKILL.md

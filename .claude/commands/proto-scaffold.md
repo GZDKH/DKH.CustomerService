@@ -1,0 +1,1 @@
+../../../../agents/DKH.AgentRules/skills/proto-scaffold/SKILL.md

@@ -1,0 +1,1 @@
+../../../../agents/DKH.AgentRules/skills/db-migration/SKILL.md
