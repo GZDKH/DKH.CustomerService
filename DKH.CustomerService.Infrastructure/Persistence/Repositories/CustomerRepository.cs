@@ -1,10 +1,14 @@
 using DKH.CustomerService.Application.Abstractions;
+using DKH.CustomerService.Domain.Authorization;
 using DKH.CustomerService.Domain.Entities.CustomerProfile;
+using DKH.Platform.Authorization.ResourceAccess;
+using DKH.Platform.Authorization.ResourceAccess.EntityFrameworkCore.QueryFilters;
+using DKH.Platform.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace DKH.CustomerService.Infrastructure.Persistence.Repositories;
 
-public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
+public class CustomerRepository(AppDbContext dbContext, IPlatformCurrentUser currentUser) : ICustomerRepository
 {
     public async Task<CustomerProfileEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -140,7 +144,15 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var baseQuery = dbContext.CustomerProfiles.AsQueryable();
+        var baseQuery = dbContext.CustomerProfiles
+            .AsQueryable()
+            .ApplyResourceAccessFilter<CustomerProfileEntity, CustomerAccessGrantEntity, Guid>(
+                dbContext,
+                currentUser,
+                resourceType: "customer",
+                permission: ResourceAccessPermissions.Read,
+                resourceIdSelector: p => p.Id,
+                scopeMappings: [("storefront", p => p.StorefrontId)]);
 
         // Filter by storefront only if provided (for admin, null means all storefronts)
         if (storefrontId.HasValue)
@@ -174,7 +186,15 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
         bool sortDescending,
         CancellationToken cancellationToken = default)
     {
-        var baseQuery = dbContext.CustomerProfiles.AsQueryable();
+        var baseQuery = dbContext.CustomerProfiles
+            .AsQueryable()
+            .ApplyResourceAccessFilter<CustomerProfileEntity, CustomerAccessGrantEntity, Guid>(
+                dbContext,
+                currentUser,
+                resourceType: "customer",
+                permission: ResourceAccessPermissions.Read,
+                resourceIdSelector: p => p.Id,
+                scopeMappings: [("storefront", p => p.StorefrontId)]);
 
         // Filter by storefront only if provided (for admin, null means all storefronts)
         if (storefrontId.HasValue)
