@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "scope": "Customer57 complete runtime relocation authoring; no accepted canonical engine, whole-owner qualification, merge, native or production acceptance",
+  "source_parent": "232d6e21d84eb9bc13b3e6b88a65d927e4c86a3e",
+  "sdk": "10.0.404",
+  "production_source_blobs": {
+    "DKH.CustomerService.Api/Grpc/Services/NotificationRecipient/v2/NotificationRecipientGrpcService.cs": "aed53e2b31a0c18dce20ce3c06812142d5212bc0",
+    "DKH.CustomerService.Api/Services/CustomerAccountGrpcService.cs": "b14fb6f928733ec718768fbe8441cc8b84961fbb",
+    "DKH.CustomerService.Api/Services/DeliveryContactGrpcService.cs": "1011dd458e891ea3eb68d995dce8a1b8cceacf0b",
+    "DKH.CustomerService.Application/ConfigureServices.cs": "7e63747025e112b8ffc094a35cdb4be278cc4ff2",
+    "DKH.CustomerService.Application/CustomerAccounts/CustomerStorefrontMembership.cs": "dbc557fceab213b474bd272cb4f76682e8e109c3",
+    "DKH.CustomerService.Application/DeliveryContacts/DeliveryContactInputs.cs": "b197cecd9ce8367d5f4d9e6d9a288c9096c2d9a7",
+    "DKH.CustomerService.Application/NotificationRecipients/NotificationRecipientIdentity.cs": "662117688a5b16c7ee0cf9b3a99fcbe7c447c8e9"
+  },
+  "checks": [
+    {
+      "project_scope": "Application",
+      "command": "dotnet test tests/DKH.CustomerService.Application.Tests/DKH.CustomerService.Application.Tests.csproj -c Release --no-restore",
+      "exit_code": 0,
+      "passed": 155,
+      "failed": 0,
+      "skipped": 0,
+      "log_name": "customer57-complete-application.log",
+      "log_sha256": "1311ca7d2f2b0f180a1f242e5606e4190e69a2b90fec89dc543fa88bb45de5d8",
+      "trx_name": "customer57-complete-application.trx",
+      "trx_sha256": "5afedf09ec41cf256409b7f87946527e661681229c0f868532ae8a81be9c66ef"
+    },
+    {
+      "project_scope": "Integration runtime (all existing cases, excluding new Architecture authoring fixtures)",
+      "command": "sg docker -c dotnet test tests/DKH.CustomerService.IntegrationTests/DKH.CustomerService.IntegrationTests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName!~.Architecture.",
+      "exit_code": 0,
+      "passed": 464,
+      "failed": 0,
+      "skipped": 0,
+      "log_name": "customer57-complete-runtime.log",
+      "log_sha256": "9c7cdc1c5f51b28f658de78d1469810e30999e21a9c0bd576b319a9ddc7d0c63",
+      "trx_name": "customer57-complete-runtime.trx",
+      "trx_sha256": "68b0c5dca1d7a906aa47009d8601386a94a43f15fbda7fb39b02279df078e2ac"
+    }
+  ]
+}

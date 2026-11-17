@@ -16,7 +16,8 @@ public sealed class CustomerAccountGrpcService(
     IMediator mediator,
     IPlatformStorefrontContext storefrontContext,
     IOptions<PlatformStorefrontContextOptions> storefrontContextOptions,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    CustomerStorefrontMembership memberships)
     : ContractsService.CustomerAccountServiceBase
 {
     public override Task<CustomerAccountModel> EnsureCustomerAccount(
@@ -50,15 +51,7 @@ public sealed class CustomerAccountGrpcService(
         => ExecuteAsync(async () =>
         {
             var verifiedIdentity = ResolveVerifiedIdentity(context);
-            await mediator.Send(
-                new EnsureCustomerAccountCommand(verifiedIdentity),
-                context.CancellationToken);
-            return await mediator.Send(
-                new EnsureStorefrontMembershipCommand(
-                    new CustomerAccountIdentity(verifiedIdentity.Issuer, verifiedIdentity.Subject),
-                    RequireStorefrontId(context),
-                    DateTime.UtcNow),
-                context.CancellationToken);
+            return await memberships.EnsureAsync(verifiedIdentity, () => RequireStorefrontId(context), context.CancellationToken);
         });
 
     public override Task<ListStorefrontMembershipsResponse> ListStorefrontMemberships(

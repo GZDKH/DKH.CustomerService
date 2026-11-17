@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "state": "authoring-only-unqualified",
+  "canonical_project": "gzdkh/services/DKH.CommerceNetworkService",
+  "canonical_source_commit": "4a9bd6cf65715d510c9fe1e962f813058ecc5441",
+  "canonical_source_base": "854c9423fb4459cda70ef3dccd5896e60df24473",
+  "canonical_authoring_issue": 136,
+  "source_review_and_full_qualification": "Genuine committed canonical136 source preserves actual merged135/main854. Historical d1e Release/format/40identity cases are not imported for the combined source. Combined136 full qualification/review/sourceCI/main/native and actual immutable Root distribution remain pending. Receiving qualification still refuses this candidate.",
+  "producer_delivery_accepted": false,
+  "required_accepted_publisher_bundle": null,
+  "members": {
+    "ProductionBoundaryKernel.cs.txt": {
+      "canonical_path": "tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/ProductionBoundaryKernel.cs",
+      "git_blob": "bca45e486fa5cb5ae304077a01c6aa05cdf38dea",
+      "sha256": "32c6b4d796cae9912b3e4a03e9895bb0f4d8687eefe74b383f7ceef53cfd5ca9",
+      "bytes": 16746
+    },
+    "SemanticCompilationFixture.cs.txt": {
+      "canonical_path": "tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/SemanticCompilationFixture.cs",
+      "git_blob": "d949c800d9f81c2192c84fbd7b71bcac914149b3",
+      "sha256": "53543f5ba4a17a57cc33a985327709f4678d1cd01a6c64fca97041141beac2b4",
+      "bytes": 85736
+    },
+    "CompilerCommonPackageInputAdmission.cs.txt": {
+      "canonical_path": "tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/CompilerCommonPackageInputAdmission.cs",
+      "git_blob": "61ae1a7cab4367ec4d203169ad2701ce32955b07",
+      "sha256": "3df4778233b7395b50b3a162ccaab72d7354386b61764f05fc57bf462d91d31c",
+      "bytes": 27257
+    }
+  },
+  "scope": "Temporary genuine unmodified canonical authoring bytes only. Qualification explicitly refuses the candidate marker. No receiving/global/production acceptance."
+}

@@ -1,0 +1,150 @@
+using System.Text;
+using DKH.CommerceNetworkService.IntegrationTests.Architecture;
+using FluentAssertions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace DKH.CustomerService.IntegrationTests.Architecture;
+
+public sealed partial class CustomerTransportBoundaryTests
+{
+    private const string AddressTransport = "DKH.CustomerService.Api.Services.CustomerAddressGrpcService";
+    private const string RecipientTransport = "DKH.CustomerService.Api.Grpc.Services.NotificationRecipient.v2.NotificationRecipientGrpcService";
+
+    [Fact]
+    public void Generic_owner_helper_retains_the_actual_concrete_request_and_reply()
+    {
+        var compilation = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(compilation, AddressTransport, "GetAddress");
+        var contract = OwnerContract(AddressTransport, "GetAddress");
+        contract.RequestTypes.Should().Equal("DKH.CustomerService.Application.Addresses.GetAddress.GetAddressQuery");
+        var result = CustomerDispatchBinding.VerifyAll(compilation, member, contract);
+        result.Should().ContainSingle();
+        result.Single().ResultType.Should().Be("System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.GetAddressResponse>");
+    }
+
+    [Fact]
+    public void A_compiling_same_reply_forgery_cannot_replace_the_concrete_request_through_a_generic_helper()
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var declaration = CSharpSyntaxTree.ParseText("""
+            namespace DKH.CustomerService.Api.Services;
+            internal sealed record ForgedAddressQuery(System.Guid Storefront, string User, System.Guid Address)
+                : MediatR.IRequest<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.GetAddressResponse>;
+            """, (CSharpParseOptions)original.SyntaxTrees.First().Options, "a71-customer-request-forgery.cs", Encoding.UTF8);
+        var extended = original.AddSyntaxTrees(declaration);
+        var mutated = ReplaceBody(extended, OwnerMember(extended, AddressTransport, "GetAddress"),
+            "return await SendForOwnerAsync(new ForgedAddressQuery(ResolveStorefrontId(request.StorefrontId), request.UserId, request.AddressId!.ToGuid()), context);");
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, AddressTransport, "GetAddress"), OwnerContract(AddressTransport, "GetAddress"));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*inventory changed*");
+    }
+
+    [Fact]
+    public void Generic_helper_context_cannot_be_replaced_even_with_the_correct_request_and_reply()
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var mutated = ReplaceBody(original, OwnerMember(original, AddressTransport, "GetAddress"),
+            "return await SendForOwnerAsync(new GetAddressQuery(ResolveStorefrontId(request.StorefrontId), request.UserId, request.AddressId!.ToGuid()), null!);");
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, AddressTransport, "GetAddress"), OwnerContract(AddressTransport, "GetAddress"));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*operation control inputs changed*");
+    }
+
+    [Fact]
+    public void Generic_helper_cannot_replace_the_actual_caller_token_with_None()
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var helper = OwnerMember(original, AddressTransport, "SendForOwnerAsync");
+        var syntax = (MethodDeclarationSyntax)helper.DeclaringSyntaxReferences.Single().GetSyntax();
+        var changed = syntax.WithExpressionBody(null).WithSemicolonToken(default)
+            .WithBody((BlockSyntax)SyntaxFactory.ParseStatement("{ return await mediator.Send(request, CancellationToken.None); }"));
+        var mutated = ReplaceOwnerMethod(original, syntax, changed);
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, AddressTransport, "GetAddress"), OwnerContract(AddressTransport, "GetAddress"));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*cancellation token*");
+    }
+
+    [Theory]
+    [InlineData("CancellationTokenSource.CreateLinkedTokenSource(CancellationToken.None, http.RequestAborted)", "")]
+    [InlineData("CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, CancellationToken.None)", "")]
+    [InlineData("new CancellationTokenSource()", "")]
+    [InlineData("CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, http.RequestAborted)", "window.TryReset();")]
+    [InlineData("CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, http.RequestAborted)", "var escaped = window; _ = escaped;")]
+    [InlineData("CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, http.RequestAborted)", "http.RequestAborted = CancellationToken.None;")]
+    public void Linked_window_requires_both_actual_lifetimes_and_a_non_escaping_non_resettable_source(string factory, string extra)
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, RecipientTransport, "GetBudgetChangeRecipient");
+        var contract = OwnerContract(RecipientTransport, "GetBudgetChangeRecipient");
+        CustomerDispatchBinding.VerifyAll(original, member, contract).Should().ContainSingle();
+        var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
+        var model = original.GetSemanticModel(syntax.SyntaxTree);
+        var link = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(node =>
+            model.GetOperation(node) is IInvocationOperation call && call.TargetMethod.Name == "CreateLinkedTokenSource"
+            && call.TargetMethod.ContainingType.ToDisplayString() == "System.Threading.CancellationTokenSource");
+        var changed = syntax.ReplaceNode(link, SyntaxFactory.ParseExpression(factory));
+        if (extra.Length != 0)
+        {
+            var statements = changed.Body!.Statements;
+            var index = statements.Select((statement, position) => (statement, position)).Single(item =>
+                item.statement is LocalDeclarationStatementSyntax local && local.Declaration.Variables.Any(variable => variable.Identifier.ValueText == "window")).position;
+            var inserted = ((BlockSyntax)SyntaxFactory.ParseStatement("{ " + extra + " }")).Statements;
+            changed = changed.WithBody(changed.Body.WithStatements(statements.InsertRange(index + 1, inserted)));
+        }
+
+        var mutated = ReplaceOwnerMethod(original, syntax, changed);
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, RecipientTransport, "GetBudgetChangeRecipient"), contract);
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*cancellation token*");
+    }
+
+    [Fact]
+    public void A_void_command_cannot_discard_its_error_mapping_wrapper_completion()
+    {
+        const string transport = "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService";
+        const string method = "DeleteCustomerAccount";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, transport, method);
+        var contract = OwnerContract(transport, method);
+        CustomerDispatchBinding.VerifyAll(original, member, contract).Should().ContainSingle();
+        var mutated = ReplaceBody(original, member,
+            "_ = ExecuteAsync(() => mediator.Send(new DeleteAdminCustomerAccountCommand(request.AccountId!.ToGuid()), context.CancellationToken)); await Task.Yield(); return new Empty();");
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated, OwnerMember(mutated, transport, method), contract);
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*completion/result is discarded*");
+    }
+
+    [Fact]
+    public void A_literal_expiry_cannot_replace_the_actual_authenticated_notification_caller()
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, RecipientTransport, "GetBudgetChangeRecipient");
+        var contract = OwnerContract(RecipientTransport, "GetBudgetChangeRecipient");
+        CustomerDispatchBinding.VerifyAll(original, member, contract).Should().ContainSingle();
+        var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
+        var model = original.GetSemanticModel(syntax.SyntaxTree);
+        var expiry = syntax.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Single(node =>
+            model.GetOperation(node) is IPropertyReferenceOperation property && property.Property.Name == "TokenValidUntil");
+        var mutated = ReplaceOwnerMethod(original, syntax, syntax.ReplaceNode(expiry,
+            SyntaxFactory.ParseExpression("DateTimeOffset.MaxValue")));
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, RecipientTransport, "GetBudgetChangeRecipient"), contract);
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*caller request input (callerValidUntil)*");
+    }
+
+    private static IMethodSymbol OwnerMember(CSharpCompilation compilation, string transport, string method)
+        => compilation.GetTypeByMetadataName(transport)!.GetMembers(method).OfType<IMethodSymbol>().Single();
+
+    private static CustomerBoundaryOperation OwnerContract(string transport, string method)
+        => ReadManifest().Operations.Single(operation => operation.Transport == transport && operation.Method == method);
+
+    private static CSharpCompilation ReplaceOwnerMethod(CSharpCompilation compilation, MethodDeclarationSyntax original, MethodDeclarationSyntax changed)
+    {
+        var tree = original.SyntaxTree;
+        var result = compilation.ReplaceSyntaxTree(tree, tree.WithRootAndOptions(tree.GetRoot().ReplaceNode(original, changed), tree.Options));
+        SemanticCompilationFixture.RequireCompilation(result);
+        return result;
+    }
+}

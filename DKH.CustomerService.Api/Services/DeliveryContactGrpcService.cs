@@ -182,10 +182,8 @@ public sealed class DeliveryContactGrpcService(IMediator mediator, IPlatformStor
             throw new ArgumentException("Local shipment purpose is required.");
         }
 
-        var scope = new DeliveryContactScope(Id(model.GroupId), model.AllocationPublicRef, Id(model.PlanRevisionId), model.ScopeRevision,
+        return DeliveryContactInputs.RequireScope(Id(model.GroupId), model.AllocationPublicRef, Id(model.PlanRevisionId), model.ScopeRevision,
             Id(model.ChoiceRevisionId), Ref(model.DutyAcceptance));
-        scope.Validate();
-        return scope;
     }
 
     private static DeliveryContactAuthority Ref(DeliveryContactAuthorityRefModel? model)
@@ -195,9 +193,7 @@ public sealed class DeliveryContactGrpcService(IMediator mediator, IPlatformStor
             throw new ArgumentException("An exact authority is required.");
         }
 
-        var authority = new DeliveryContactAuthority(model.Authority, Id(model.ResourceId), model.Revision, model.Digest);
-        authority.Validate();
-        return authority;
+        return DeliveryContactInputs.RequireAuthority(model.Authority, Id(model.ResourceId), model.Revision, model.Digest);
     }
 
     private static Guid Id(GuidValue? value) => value is not null && Guid.TryParse(value.Value, out var id) && id != Guid.Empty

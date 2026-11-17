@@ -15,6 +15,7 @@ public static class ConfigureServices
         services.AddScoped<ContactVerification.IContactVerificationUseCases, ContactVerification.ContactVerificationUseCases>();
         services.AddScoped<CustomerAccounts.CustomerJournalAccounts>();
         services.AddScoped<CustomerAccounts.CurrentActiveProfileBinding>();
+        services.AddScoped<CustomerAccounts.CustomerStorefrontMembership>();
         services.AddScoped<NotificationRecipients.CurrentNotificationRecipient>();
     }
 }

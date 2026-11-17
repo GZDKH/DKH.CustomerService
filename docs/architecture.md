@@ -136,3 +136,14 @@ graph LR
 | Port | `5010` | gRPC service port |
 
 *Last updated: February 2026*
+
+
+## Application transport boundaries (Customer #57)
+
+Contact verification enters `IContactVerificationUseCases` through four typed methods. The existing verification provider and repository remain inside Application. The transport retains its authentication metadata and storefront selection. Direct calls preserve the original provider/save boundary without placing an external verification send inside a MediatR transaction retry.
+
+`CustomerStorefrontMembership.EnsureAsync` preserves the two existing command executions: complete account ensure, resolve the current storefront, then take the authentication timestamp and ensure membership. A request-local callback keeps scope refusal after account completion. No enclosing transaction or retry is added.
+
+Delivery-contact selectors are constructed and validated by `DeliveryContactInputs` before dispatch. `NotificationRecipientIdentity` retains the configured issuer alias and opaque subject normalization. These moves preserve existing delivery-contact and notification policies; their separately owned acceptance remains separate.
+
+The owner-local compiler manifest declares all 88 registered RPCs individually: 74 Application dispatch groups and 14 existing technical adapters. Generic Address helpers bind concrete request and reply symbols at their actual caller. Notification recipient reads retain the caller token linked to the same HTTP request-abort lifetime and the existing five-second window. Compiler controls refuse substituted requests, inputs, tokens and discarded completion. Authoring-only engine inputs deliberately fail the immutable-publisher qualification requirement until accepted canonical distribution is available. The manifest does not prove production acceptance.

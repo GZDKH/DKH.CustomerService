@@ -1,0 +1,512 @@
+using System.Collections.Immutable;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using Microsoft.Win32.SafeHandles;
+
+namespace DKH.CommerceNetworkService.IntegrationTests.Architecture;
+
+/// <summary>An exact published Common compile input, bound to the actual consuming
+/// project's admitted declarations, restore/import, archive and PDB checksum.</summary>
+internal static class CompilerCommonPackageInputAdmission
+{
+    internal const string Source = "buildTransitive/PlatformProtobufModuleInitializer.cs";
+    internal const string Target = "buildTransitive/DKH.Platform.Grpc.Common.targets";
+    internal const string SourceHash = "fedc60bb896a6cbf50a5a9526bd8712eeceba0e4db0df010723be69785ecb91a";
+    private const string TargetHash = "c05010ee2f7e7a436c54fc9c3d1c47c2a262c05295ff49e1ad150c09c0a73e0a";
+    private const string NuspecHash = "3a850bf3e34666c7ebf71862c0798a5e4153f4a5e5627a7b4ef9c47be22d464a";
+    internal const string ArchiveHash = "6e07764b6c4648b15ab48cf6a51ccc456cb5fb7c39f61ef1e421c4fb4e67c981";
+    internal const string CounterpartyMediaArchiveHash = "2c5b940ec05220bb86d6c60a78536bbb0aa350ba6b3efcfbc34e141057d3e083";
+    internal const string CounterpartyMediaContentHash = "f83JTMBdvCEcfjqSwNfWsJL5+/uDt2g4NkPL1w56AhWtX3HkFJor47ORO2R26N4R2R7O0JVYuE1eJOG/rFg3bQ==";
+    internal const string ContentHash = "4G0bX0iO7BI72HXb7fyXHHZ17owjzdyHytnC26vauCm/RICCtBCVrnIBDZP8KiI/ZGDRneRklwhmGbslHRsLZw==";
+
+    private sealed record PublishedPackage(string Version, string ArchiveHash, string ContentHash, string NuspecHash)
+    {
+        internal string Key => $"DKH.Platform.Grpc.Common/{Version}";
+        internal string Folder => $"dkh.platform.grpc.common/{Version}";
+        internal string Archive => $"dkh.platform.grpc.common.{Version}.nupkg";
+    }
+
+    private static readonly PublishedPackage[] PublishedPackages =
+    [
+        new("1.2.3", ArchiveHash, ContentHash, NuspecHash),
+        new("1.2.4",
+            "4c547c6a36519c037cc1ea4a404218c0380372e1e46719154473a595af034510",
+            "w2Ch45T7t1HsOd4PjuFuYiTzDtc1zUgoV6J0PLKiUQnKcJr3zr9XXSez91DSX8+TQVRF/SC8ITZ6h1oGZVvm7g==",
+            "e2cbad154ad71477d603248993163b2b79b0d32ad45404e3884c810901bf3fc0"),
+    ];
+
+    internal static CompilerFile? ReadDocument(CompilerOwnerTarget target, string project, ImmutableArray<CompilerFile> sources,
+        string path, byte[] pdbChecksum)
+    {
+        if (Path.GetFileName(path) != "PlatformProtobufModuleInitializer.cs")
+        {
+            return null;
+        }
+
+        var files = ReadFiles(target, project, sources);
+        var actual = files.SingleOrDefault(file => file.Path == Path.GetFullPath(path) && file.Sha256 == SourceHash);
+        if (actual is null)
+        {
+            return null;
+        }
+
+        Require(pdbChecksum.SequenceEqual(Convert.FromHexString(SourceHash)));
+        return actual;
+    }
+
+    internal static bool AdmitsDocument(CompilerOwnerTarget target, string project, ImmutableArray<CompilerFile> sources,
+        string path, byte[] pdbChecksum) => ReadDocument(target, project, sources, path, pdbChecksum) is not null;
+
+    internal static ImmutableArray<CompilerFile> ReadFiles(CompilerOwnerTarget target, string project, ImmutableArray<CompilerFile> sources)
+    {
+        var root = target.RepositoryRoot;
+        CompilerTargetAdmission.RequireRegularPath(project, root);
+        var obj = Path.Combine(Path.GetDirectoryName(project)!, "obj");
+        byte[] Owned(string path)
+        {
+            CompilerTargetAdmission.RequireRegularPath(path, root);
+            var bytes = Read(path, root, 16 * 1024 * 1024);
+            var fingerprint = new CompilerFile(path, Hash(bytes), bytes.LongLength);
+            Require(sources.Contains(fingerprint));
+            return bytes;
+        }
+
+        using var assets = JsonDocument.Parse(Owned(Path.Combine(obj, "project.assets.json")));
+        var libraries = assets.RootElement.GetProperty("libraries");
+        var commonLibraries = libraries.EnumerateObject()
+            .Where(entry => entry.Name.StartsWith("DKH.Platform.Grpc.Common/", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (commonLibraries.Length == 0)
+        {
+            return [];
+        }
+
+        Require(commonLibraries.Length == 1);
+        var libraryEntry = commonLibraries[0];
+        var publication = PublishedPackages.SingleOrDefault(package => package.Key == libraryEntry.Name);
+        if (publication is null)
+        {
+            return [];
+        }
+
+        var library = libraryEntry.Value;
+
+        _ = Owned(project);
+        var props = Path.Combine(root, "Directory.Packages.props");
+        var counterpartyDomain = target.OwnerRepository == "DKH.CounterpartyService"
+            && string.Equals(project, Path.Combine(root, "DKH.CounterpartyService.Domain", "DKH.CounterpartyService.Domain.csproj"), StringComparison.Ordinal);
+        if (target.OwnerRepository == "DKH.SearchWorker")
+        {
+            var versions = Xml(Owned(props));
+            var references = Xml(Owned(project));
+            var packages = assets.RootElement.GetProperty("targets").GetProperty("net10.0");
+            (string Name, string Version)[] contractPackages =
+            [
+                ("DKH.CounterpartyService.Contracts", "1.42.0"),
+                ("DKH.ProductCatalogService.Contracts", "6.4.0"),
+            ];
+            foreach (var (name, version) in contractPackages)
+            {
+                Require(versions.Descendants("PackageVersion").Count(node =>
+                    node.Attribute("Include")?.Value == name && node.Attribute("Version")?.Value == version) == 1);
+                Require(references.Descendants("PackageReference").Count(node =>
+                    node.Attribute("Include")?.Value == name && node.Attribute("Version") is null) == 1);
+                Require(packages.GetProperty(name + "/" + version).GetProperty("dependencies")
+                    .GetProperty("DKH.Platform.Grpc.Common").GetString() == publication.Version);
+            }
+        }
+        else
+        {
+            var expectedDeclaredVersion = publication.Version;
+            if (counterpartyDomain)
+            {
+                Require(publication.Version == "1.2.3"
+                    && target.ExpectedCompilationName == "DKH.CounterpartyService.Api"
+                    && target.ApiProjectRelativePath == "DKH.CounterpartyService.Api/DKH.CounterpartyService.Api.csproj");
+                expectedDeclaredVersion = "1.2.4";
+                var mediaVersions = Xml(Owned(props)).Descendants("PackageVersion")
+                    .Where(node => node.Attribute("Include")?.Value == "DKH.MediaService.Contracts").ToArray();
+                Require(mediaVersions.Length == 1 && mediaVersions[0].Attribute("Version")?.Value == "1.13.0"
+                    && UnconditionalDeclaration(mediaVersions[0]) && NoNestedVersionMetadata(mediaVersions[0])
+                    && !mediaVersions[0].Attributes().Any(attribute => attribute.Name.LocalName.Equals("VersionOverride", StringComparison.OrdinalIgnoreCase)));
+                var domainReferences = Xml(Owned(project)).Descendants("PackageReference").ToArray();
+                var mediaReferences = domainReferences.Where(node => node.Attribute("Include")?.Value == "DKH.MediaService.Contracts").ToArray();
+                Require(mediaReferences.Length == 1 && mediaReferences[0].Attribute("Version") is null
+                    && !mediaReferences[0].Attributes().Any(attribute => IsVersionMetadata(attribute.Name.LocalName))
+                    && UnconditionalDeclaration(mediaReferences[0]) && NoNestedVersionMetadata(mediaReferences[0])
+                    && !domainReferences.Any(node => node.Attribute("Include")?.Value == "DKH.Platform.Grpc.Common"));
+                Require(libraries.TryGetProperty("DKH.MediaService.Contracts/1.13.0", out var mediaLibrary)
+                    && mediaLibrary.GetProperty("type").GetString() == "package"
+                    && mediaLibrary.GetProperty("path").GetString() == "dkh.mediaservice.contracts/1.13.0"
+                    && mediaLibrary.GetProperty("sha512").GetString() == CounterpartyMediaContentHash);
+                var packages = assets.RootElement.GetProperty("targets").GetProperty("net10.0");
+                Require(packages.TryGetProperty("DKH.MediaService.Contracts/1.13.0", out var mediaTarget)
+                    && mediaTarget.GetProperty("type").GetString() == "package"
+                    && mediaTarget.GetProperty("dependencies").TryGetProperty("DKH.Platform.Grpc.Common", out var dependency)
+                    && dependency.GetString() == "1.2.3");
+            }
+
+            var declarations = Xml(Owned(props)).Descendants("PackageVersion")
+                .Where(value => value.Attribute("Include")?.Value == "DKH.Platform.Grpc.Common").ToArray();
+            Require(declarations.Length == 1 && declarations[0].Attribute("Version")?.Value == expectedDeclaredVersion);
+            if (counterpartyDomain)
+            {
+                Require(UnconditionalDeclaration(declarations[0]) && NoNestedVersionMetadata(declarations[0])
+                    && !declarations[0].Attributes().Any(attribute => attribute.Name.LocalName.Equals("VersionOverride", StringComparison.OrdinalIgnoreCase)));
+            }
+
+            Require(target.ExpectedCompilationName.EndsWith(".Api", StringComparison.Ordinal));
+            var contractsName = target.ExpectedCompilationName[..^4] + ".Contracts";
+            var contracts = Path.Combine(root, contractsName, contractsName + ".csproj");
+            var references = Xml(Owned(contracts)).Descendants("PackageReference")
+                .Where(value => value.Attribute("Include")?.Value == "DKH.Platform.Grpc.Common").ToArray();
+            Require(references.Length == 1 && references[0].Attribute("Version") is null);
+        }
+
+        Require(library.GetProperty("type").GetString() == "package" && library.GetProperty("path").GetString() == publication.Folder
+            && library.GetProperty("sha512").GetString() == publication.ContentHash);
+        var declaredFiles = library.GetProperty("files").EnumerateArray().Select(value => value.GetString()).ToArray();
+        Require(new[] { Source, Target, "dkh.platform.grpc.common.nuspec" }.All(declaredFiles.Contains));
+        var restored = assets.RootElement.GetProperty("targets").GetProperty("net10.0").GetProperty(publication.Key);
+        Require(restored.GetProperty("type").GetString() == "package" && restored.GetProperty("build").TryGetProperty(Target, out _)
+            && restored.GetProperty("compile").TryGetProperty("lib/net10.0/DKH.Platform.Grpc.Common.dll", out _));
+
+        string[] importPaths = ["$(NuGetPackageRoot)/" + publication.Folder + "/" + Target, "$(NuGetPackageRoot)" + publication.Folder + "/" + Target];
+        var imports = Xml(Owned(Path.Combine(obj, Path.GetFileName(project) + ".nuget.g.targets"))).Descendants()
+            .Where(element => element.Name.LocalName == "Import" && importPaths.Any(importPath => element.Attribute("Project")?.Value == importPath)).ToArray();
+        Require(imports.Length == 1);
+        var importPath = imports[0].Attribute("Project")!.Value;
+        Require(imports[0].Parent?.Name.LocalName == "ImportGroup"
+            && imports[0].Parent?.Attribute("Condition")?.Value == " '$(ExcludeRestorePackageImports)' != 'true' "
+            && imports[0].Attribute("Condition")?.Value == "Exists('" + importPath + "')");
+
+        var roots = assets.RootElement.GetProperty("packageFolders").EnumerateObject().Select(value => value.Name)
+            .Select(folder => Path.GetFullPath(publication.Folder, folder)).Where(Directory.Exists).ToArray();
+        Require(roots.Length == 1);
+        var packageRoot = roots[0];
+        CompilerTargetAdmission.RequireRegularPath(packageRoot, packageRoot);
+        if (counterpartyDomain)
+        {
+            var mediaRoots = assets.RootElement.GetProperty("packageFolders").EnumerateObject()
+                .Select(folder => Path.GetFullPath("dkh.mediaservice.contracts/1.13.0", folder.Name)).Where(Directory.Exists).ToArray();
+            Require(mediaRoots.Length == 1);
+            VerifyCounterpartyMediaArchive(mediaRoots.Single());
+        }
+
+        var captured = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        byte[] Capture(string relative, int cap)
+        {
+            var bytes = Read(Path.Combine(packageRoot, relative), packageRoot, cap);
+            captured.Add(relative, bytes);
+            return bytes;
+        }
+
+        using var metadata = JsonDocument.Parse(Capture(".nupkg.metadata", 65536));
+        Require(metadata.RootElement.GetProperty("version").ValueKind == JsonValueKind.Number
+            && metadata.RootElement.GetProperty("version").GetInt32() == 2
+            && metadata.RootElement.GetProperty("contentHash").GetString() == publication.ContentHash);
+        var archiveBytes = Capture(publication.Archive, 512 * 1024);
+        Require(Hash(archiveBytes) == publication.ArchiveHash && Convert.ToBase64String(SHA512.HashData(archiveBytes)) == publication.ContentHash
+            && Encoding.UTF8.GetString(Capture(publication.Archive + ".sha512", 256)).Trim() == publication.ContentHash);
+
+        var pins = new[] { (Archive: Source, Extracted: Source, Hash: SourceHash), (Archive: Target, Extracted: Target, Hash: TargetHash),
+            (Archive: "DKH.Platform.Grpc.Common.nuspec", Extracted: "dkh.platform.grpc.common.nuspec", Hash: publication.NuspecHash) };
+        using (var stream = new MemoryStream(archiveBytes))
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
+        {
+            Require(archive.Entries.Count is > 0 and <= 64 && archive.Entries.Select(entry => entry.FullName).Distinct(StringComparer.Ordinal).Count() == archive.Entries.Count
+                && archive.Entries.Sum(entry => entry.Length) <= 1024 * 1024);
+            foreach (var entry in archive.Entries)
+            {
+                var mode = (entry.ExternalAttributes >> 16) & 0xF000;
+                Require(mode is 0 or 0x8000 or 0x4000 && !entry.FullName.StartsWith('/') && !entry.FullName.Contains('\\')
+                    && !entry.FullName.Split('/').Contains(".."));
+            }
+
+            foreach (var pin in pins)
+            {
+                var entry = archive.GetEntry(pin.Archive);
+                Require(entry is not null && entry.Length <= 65536 && !entry.FullName.EndsWith('/'));
+                using var input = entry!.Open();
+                using var body = new MemoryStream();
+                input.CopyTo(body);
+                Require(Hash(body.ToArray()) == pin.Hash);
+                Require(Hash(Capture(pin.Extracted, 65536)) == pin.Hash);
+            }
+        }
+
+        return [.. captured.Select(item => new CompilerFile(Path.Combine(packageRoot, item.Key), Hash(item.Value), item.Value.LongLength))
+            .OrderBy(item => item.Path, StringComparer.Ordinal)];
+    }
+
+    private static bool IsVersionMetadata(string name)
+        => name.Equals("Version", StringComparison.OrdinalIgnoreCase) || name.Equals("VersionOverride", StringComparison.OrdinalIgnoreCase);
+
+    private static bool NoNestedVersionMetadata(XElement node)
+        => !node.Descendants().Any(child => IsVersionMetadata(child.Name.LocalName));
+
+    private static bool UnconditionalDeclaration(XElement node)
+        => node.AncestorsAndSelf().All(parent => !parent.Attributes().Any(attribute => attribute.Name.LocalName.Equals("Condition", StringComparison.OrdinalIgnoreCase))
+            && !new[] { "Choose", "When", "Otherwise" }.Contains(parent.Name.LocalName, StringComparer.OrdinalIgnoreCase));
+
+    private static void VerifyCounterpartyMediaArchive(string root)
+    {
+        const string name = "dkh.mediaservice.contracts.1.13.0.nupkg";
+        var bytes = Read(Path.Combine(root, name), root, 512 * 1024);
+        Require(Hash(bytes) == CounterpartyMediaArchiveHash
+            && Convert.ToBase64String(SHA512.HashData(bytes)) == CounterpartyMediaContentHash
+            && Encoding.UTF8.GetString(Read(Path.Combine(root, name + ".sha512"), root, 256)).Trim() == CounterpartyMediaContentHash);
+        using var metadata = JsonDocument.Parse(Read(Path.Combine(root, ".nupkg.metadata"), root, 65536));
+        Require(metadata.RootElement.GetProperty("version").GetInt32() == 2
+            && metadata.RootElement.GetProperty("contentHash").GetString() == CounterpartyMediaContentHash);
+        using var stream = new MemoryStream(bytes);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        Require(archive.Entries.Count is > 0 and <= 64 && archive.Entries.Sum(entry => entry.Length) <= 1024 * 1024
+            && archive.Entries.Select(entry => entry.FullName).Distinct(StringComparer.Ordinal).Count() == archive.Entries.Count);
+        foreach (var entry in archive.Entries)
+        {
+            var mode = (entry.ExternalAttributes >> 16) & 0xF000;
+            Require(mode is 0 or 0x8000 or 0x4000 && !entry.FullName.StartsWith('/') && !entry.FullName.Contains('\\')
+                && !entry.FullName.Split('/').Contains(".."));
+        }
+
+        var nuspec = archive.GetEntry("DKH.MediaService.Contracts.nuspec");
+        Require(nuspec is not null && nuspec.Length <= 65536);
+        using var document = nuspec!.Open();
+        var declarations = XDocument.Load(document).Descendants().Where(node => node.Name.LocalName == "dependency"
+            && node.Attribute("id")?.Value == "DKH.Platform.Grpc.Common").ToArray();
+        Require(declarations.Length == 1 && declarations[0].Attribute("version")?.Value == "1.2.3");
+    }
+
+    private static XDocument Xml(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        return XDocument.Load(stream);
+    }
+
+    internal static bool IsPackageInput(string path) => PackageInput(path) is not null;
+
+    internal static byte[] ReadCaptured(CompilerFile expected)
+    {
+        var input = PackageInput(expected.Path) ?? throw new InvalidOperationException("Unknown Common package input.");
+        var bytes = Read(expected.Path, input.Root, input.Cap);
+        Require(new CompilerFile(expected.Path, Hash(bytes), bytes.LongLength) == expected);
+        return bytes;
+    }
+
+    private static (string Root, int Cap)? PackageInput(string path)
+    {
+        foreach (var publication in PublishedPackages)
+        {
+            foreach (var (relative, cap) in new[] { (Source, 65536), (Target, 65536), ("dkh.platform.grpc.common.nuspec", 65536),
+                         (".nupkg.metadata", 65536), (publication.Archive, 512 * 1024), (publication.Archive + ".sha512", 256) })
+            {
+                var suffix = Path.DirectorySeparatorChar + Path.Combine(publication.Folder, relative).Replace('/', Path.DirectorySeparatorChar);
+                if (path.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    return (path[..^(relative.Length + 1)], cap);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    internal static byte[] Read(string path, string root, int cap, Action? afterOpen = null, Action? afterRead = null)
+    {
+        CompilerTargetAdmission.RequireRegularPath(path, root);
+        Require(cap is > 0 and <= 16 * 1024 * 1024);
+        try
+        {
+            using var handle = OpenRegular(path);
+            var before = Identity(handle);
+            Require(before.Length >= 0 && before.Length <= cap);
+            afterOpen?.Invoke();
+            var buffer = new byte[checked((int)before.Length)];
+            var count = 0;
+            while (count < buffer.Length)
+            {
+                var received = RandomAccess.Read(handle, buffer.AsSpan(count), count);
+                if (received == 0)
+                {
+                    break;
+                }
+
+                count += received;
+            }
+
+            Require(count <= cap && count == before.Length);
+            // Read one byte past the admitted length so growth still refuses
+            // before callbacks, without allocating the maximum allowed cap.
+            Span<byte> extra = stackalloc byte[1];
+            Require(RandomAccess.Read(handle, extra, count) == 0);
+            afterRead?.Invoke();
+            Require(Identity(handle) == before);
+            CompilerTargetAdmission.RequireRegularPath(path, root);
+            using var current = OpenRegular(path);
+            Require(Identity(current) == before);
+            return buffer;
+        }
+        catch (IOException)
+        {
+            throw new InvalidOperationException("Common compiler input changed or could not be read as a bounded regular file.");
+        }
+    }
+
+    internal static CompilerFile Fingerprint(string path, Action? afterOpen = null, Action? afterRead = null)
+    {
+        var root = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        CompilerTargetAdmission.RequireRegularPath(path, root);
+        var buffer = new byte[64 * 1024];
+        try
+        {
+            using var handle = OpenRegular(path);
+            var before = Identity(handle);
+            // Preserve the previous whole-array reader's finite input bound.
+            Require(before.Length >= 0 && before.Length <= Array.MaxLength);
+            afterOpen?.Invoke();
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long count = 0;
+            while (count < before.Length)
+            {
+                var requested = (int)Math.Min(buffer.Length, before.Length - count);
+                var received = RandomAccess.Read(handle, buffer.AsSpan(0, requested), count);
+                Require(received > 0);
+                hash.AppendData(buffer, 0, received);
+                count += received;
+            }
+
+            Span<byte> extra = stackalloc byte[1];
+            Require(RandomAccess.Read(handle, extra, count) == 0);
+            afterRead?.Invoke();
+            Require(Identity(handle) == before);
+            CompilerTargetAdmission.RequireRegularPath(path, root);
+            using var current = OpenRegular(path);
+            Require(Identity(current) == before);
+            return new CompilerFile(path, Convert.ToHexStringLower(hash.GetHashAndReset()), count);
+        }
+        catch (IOException)
+        {
+            throw new InvalidOperationException("Compiler fingerprint input changed or could not be read as a bounded regular file.");
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(buffer);
+        }
+    }
+
+    private static SafeFileHandle OpenRegular(string path)
+    {
+        SafeFileHandle handle;
+        if (OperatingSystem.IsWindows())
+        {
+            handle = CreateFile(path, 0x80000000, 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero);
+        }
+        else
+        {
+            Require(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS());
+            // Native open flags: nonblocking even for a FIFO, no-follow and close-on-exec.
+            var flags = OperatingSystem.IsLinux() ? 0x800 | 0x20000 | 0x80000 : 0x4 | 0x100 | 0x1000000;
+            handle = new SafeFileHandle(new IntPtr(Open(Encoding.UTF8.GetBytes(path + '\0'), flags, 0)), ownsHandle: true);
+        }
+
+        if (handle.IsInvalid)
+        {
+            handle.Dispose();
+            throw new InvalidOperationException("Common compiler input handle was refused.");
+        }
+
+        try
+        {
+            _ = Identity(handle);
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static FileIdentity Identity(SafeFileHandle handle)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Require(GetFileType(handle) == 1);
+            Require(GetFileInformationByHandle(handle, out var info)
+                && (info.Attributes & (0x10 | 0x400)) == 0);
+            return new(info.Volume, ((long)info.IndexHigh << 32) | info.IndexLow,
+                ((long)info.SizeHigh << 32) | info.SizeLow, info.WriteTime, 0, info.CreationTime, 0);
+        }
+
+        Require(FStat(handle, out var status) == 0 && (status.Mode & 0xF000) == 0x8000);
+        return new(status.Device, status.Inode, status.Size, status.ModifiedSeconds, status.ModifiedNanoseconds,
+            status.ChangedSeconds, status.ChangedNanoseconds);
+    }
+
+    private readonly record struct FileIdentity(long Device, long Inode, long Length, long ModifiedSeconds,
+        long ModifiedNanoseconds, long ChangedSeconds, long ChangedNanoseconds);
+
+    // Portable FileStatus ABI is defined by dotnet/runtime v10 System.Native/pal_io.h.
+    // Only the fields used here are declared; the full ABI occupies 120 bytes.
+    [StructLayout(LayoutKind.Explicit, Size = 120)]
+    private struct NativeStatus
+    {
+        [FieldOffset(4)] public int Mode;
+        [FieldOffset(16)] public long Size;
+        [FieldOffset(40)] public long ModifiedSeconds;
+        [FieldOffset(48)] public long ModifiedNanoseconds;
+        [FieldOffset(56)] public long ChangedSeconds;
+        [FieldOffset(64)] public long ChangedNanoseconds;
+        [FieldOffset(88)] public long Device;
+        [FieldOffset(104)] public long Inode;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct WindowsInformation
+    {
+        public uint Attributes;
+        public long CreationTime;
+        public long AccessTime;
+        public long WriteTime;
+        public uint Volume;
+        public uint SizeHigh;
+        public uint SizeLow;
+        public uint Links;
+        public uint IndexHigh;
+        public uint IndexLow;
+    }
+
+    [DllImport("libc", EntryPoint = "open", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern int Open(byte[] path, int flags, int mode);
+
+    [DllImport("System.Native", EntryPoint = "SystemNative_FStat")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern int FStat(SafeFileHandle handle, out NativeStatus status);
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetFileType(SafeFileHandle handle);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle handle, out WindowsInformation information);
+
+    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static void Require(bool condition)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException("Common compiler input is outside the authenticated package/project closure.");
+        }
+    }
+}

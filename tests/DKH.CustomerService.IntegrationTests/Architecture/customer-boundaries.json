@@ -1,0 +1,1238 @@
+{
+  "SourceBaseline": "983e84f7379cf6b646410fea4c867583418d5b6c",
+  "Operations": [
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "GrantAccess",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform resource-grant adapter: preserve the existing customer resource restriction, caller authorization and typed grant command; persistence stays in the Platform service.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "RevokeAccess",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform grant-revocation adapter: preserve customer resource selection, caller authorization and awaited completion; no owner business/persistence operation.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "ListGrants",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform grants read adapter for the exact customer resource; preserve caller checks and wire mapping.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "ListAllGrants",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform paged grants read adapter; preserve existing scope/permission checks and response mapping.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "CheckAccess",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform access-check adapter; preserve customer resource/permission conversion and caller checks.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "BulkGrantAccess",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform bulk-grant adapter; preserve exact customer-only selection, authorization and awaited Platform result.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
+      "Method": "BulkRevokeAccess",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform bulk-revocation adapter; preserve customer-only selection, authorization and awaited completion.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
+      "Method": "Import",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform import fa\u00e7ade: retain profile/format conversion and Platform import port; no owner repository or business decision.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
+      "Method": "Export",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform export fa\u00e7ade: retain profile/data-reader conversion and Platform export port; no owner repository or business decision.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
+      "Method": "ImportStream",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical streamed Platform import adapter: preserve bounded temporary-file lifecycle, cancellation and existing import result mapping.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
+      "Method": "ExportStream",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical streamed Platform export adapter: preserve existing outbound transfer, cancellation, chunk mapping and temporary-file cleanup.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
+      "Method": "ValidateImport",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform import-validation fa\u00e7ade; preserve format/profile mapping and validation response.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
+      "Method": "GetImportTemplate",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Technical Platform template/profile fa\u00e7ade; preserve existing template mapping with no owner business/storage operation.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.CurrentProfileBinding.v2.CurrentProfileBindingGrpcService",
+      "Method": "GetMyActiveProfileBinding",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.CurrentActiveProfileBinding.GetAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CurrentProfileBinding.v2.ActiveProfileBindingModel>.",
+      "DispatchType": "DKH.CustomerService.Application.CustomerAccounts.CurrentActiveProfileBinding",
+      "DispatchMethod": "GetAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.CustomerAccounts.CurrentActiveProfileBinding.GetAsync(DKH.CustomerService.Application.CustomerAccounts.CustomerAccountIdentity,System.Guid,System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Grpc.Services.NotificationRecipient.v2.NotificationRecipientGrpcService",
+      "Method": "GetBudgetChangeRecipient",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.NotificationRecipients.CurrentNotificationRecipient.ReadAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.NotificationRecipient.v2.NotificationRecipientModel>. Preserve the original service-caller callback and linked caller/HTTP-abort window; identity normalization stays in Application.",
+      "DispatchType": "DKH.CustomerService.Application.NotificationRecipients.CurrentNotificationRecipient",
+      "DispatchMethod": "ReadAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.NotificationRecipients.CurrentNotificationRecipient.ReadAsync(DKH.CustomerService.Application.CustomerAccounts.CustomerAccountIdentity,System.Guid,System.Guid,System.DateTimeOffset,System.Func{System.Threading.CancellationToken,System.Threading.Tasks.Task},System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
+      "Method": "InitiateEmailVerification",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.InitiateEmailVerificationAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.ContactVerification.v1.InitiateEmailVerificationResponse>.",
+      "DispatchType": "DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases",
+      "DispatchMethod": "InitiateEmailVerificationAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.InitiateEmailVerificationAsync(System.Guid,System.String,System.String,System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
+      "Method": "VerifyEmail",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.VerifyEmailAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.ContactVerification.v1.VerifyEmailResponse>.",
+      "DispatchType": "DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases",
+      "DispatchMethod": "VerifyEmailAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.VerifyEmailAsync(System.Guid,System.String,System.String,System.String,System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
+      "Method": "InitiatePhoneVerification",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.InitiatePhoneVerificationAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.ContactVerification.v1.InitiatePhoneVerificationResponse>.",
+      "DispatchType": "DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases",
+      "DispatchMethod": "InitiatePhoneVerificationAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.InitiatePhoneVerificationAsync(System.Guid,System.String,System.String,System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
+      "Method": "VerifyPhone",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.VerifyPhoneAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.ContactVerification.v1.VerifyPhoneResponse>.",
+      "DispatchType": "DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases",
+      "DispatchMethod": "VerifyPhoneAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.VerifyPhoneAsync(System.Guid,System.String,System.String,System.String,System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "ListCustomerAccounts",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.ListAdminCustomerAccountsQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAccountAdmin.v1.ListCustomerAccountsResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.ListAdminCustomerAccountsQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "GetCustomerAccount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.GetAdminCustomerAccountQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.AdminCustomerAccountModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.GetAdminCustomerAccountQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "ListAccountStorefrontMemberships",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.ListAdminStorefrontMembershipsQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAccountAdmin.v1.ListAccountStorefrontMembershipsResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.ListAdminStorefrontMembershipsQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "SetCustomerAccountStatus",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.SetAdminCustomerAccountStatusCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.AdminCustomerAccountModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.SetAdminCustomerAccountStatusCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "SetStorefrontMembershipStatus",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.SetAdminStorefrontMembershipStatusCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.AdminStorefrontMembershipModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.SetAdminStorefrontMembershipStatusCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "ExportCustomerAccount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.ExportAdminCustomerAccountQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAccountAdmin.v1.ExportCustomerAccountResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.ExportAdminCustomerAccountQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
+      "Method": "DeleteCustomerAccount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.DeleteAdminCustomerAccountCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(``0,System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.DeleteAdminCustomerAccountCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "EnsureCustomerAccount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.EnsureCustomerAccountCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.CustomerAccountModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.EnsureCustomerAccountCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "GetCustomerAccount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.GetCustomerAccountQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.CustomerAccountModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.GetCustomerAccountQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "UpdateCustomerAccount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.UpdateCustomerAccountCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.CustomerAccountModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.UpdateCustomerAccountCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "EnsureStorefrontMembership",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.CustomerStorefrontMembership.EnsureAsync. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAccount.v1.StorefrontMembershipModel>. The direct Application workflow preserves account completion before deferred scope resolution, timestamp and the second existing command.",
+      "DispatchType": "DKH.CustomerService.Application.CustomerAccounts.CustomerStorefrontMembership",
+      "DispatchMethod": "EnsureAsync",
+      "DispatchMemberId": "M:DKH.CustomerService.Application.CustomerAccounts.CustomerStorefrontMembership.EnsureAsync(DKH.CustomerService.Application.CustomerAccounts.VerifiedCustomerAccountIdentity,System.Func{System.Guid},System.Threading.CancellationToken)",
+      "RequestTypes": [],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "ListStorefrontMemberships",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.ListStorefrontMembershipsQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAccount.v1.ListStorefrontMembershipsResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.ListStorefrontMembershipsQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "ListLinkedCustomerIdentities",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.ListLinkedCustomerIdentitiesQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAccount.v1.ListLinkedCustomerIdentitiesResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.ListLinkedCustomerIdentitiesQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAccountGrpcService",
+      "Method": "ListConsolidatedWishlistEntries",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.CustomerAccounts.ListConsolidatedWishlistEntriesQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAccount.v1.ListConsolidatedWishlistEntriesResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.CustomerAccounts.ListConsolidatedWishlistEntriesQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "ListAddresses",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.ListAddresses.ListAddressesQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.ListAddressesResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.ListAddresses.ListAddressesQuery"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "GetAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.GetAddress.GetAddressQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.GetAddressResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.GetAddress.GetAddressQuery"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "CreateAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.CreateAddress.CreateAddressCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.CreateAddressResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.CreateAddress.CreateAddressCommand"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "UpdateAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.UpdateAddress.UpdateAddressCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.UpdateAddressResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.UpdateAddress.UpdateAddressCommand"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "DeleteAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.DeleteAddress.DeleteAddressCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.DeleteAddressResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.DeleteAddress.DeleteAddressCommand"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "SetDefaultAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.SetDefaultAddress.SetDefaultAddressCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.SetDefaultAddressResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.SetDefaultAddress.SetDefaultAddressCommand"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "GetDefaultAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.GetDefaultAddress.GetDefaultAddressQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerAddressManagement.v1.GetDefaultAddressResponse>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.GetDefaultAddress.GetDefaultAddressQuery"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.CustomerAddressGrpcService.SendForOwnerAsync``1(MediatR.IRequest{``0},Grpc.Core.ServerCallContext)"
+      ],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "RestoreAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.RestoreAddress.RestoreAddressCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerAddress.v1.CustomerAddressModel>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.RestoreAddress.RestoreAddressCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerAddressGrpcService",
+      "Method": "PermanentlyDeleteAddress",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Addresses.PermanentlyDeleteAddress.PermanentlyDeleteAddressCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>. The exact SendForOwnerAsync helper path retains the concrete request/reply and its request-local caller fence.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(``0,System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Addresses.PermanentlyDeleteAddress.PermanentlyDeleteAddressCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "SearchCustomers",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Admin.SearchCustomers.SearchCustomersQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerCrud.v1.SearchCustomersResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Admin.SearchCustomers.SearchCustomersQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "ListCustomers",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Admin.ListCustomers.ListCustomersQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerCrud.v1.ListCustomersResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Admin.ListCustomers.ListCustomersQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "GetCustomerStats",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Admin.GetCustomerStats.GetCustomerStatsQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerCrud.v1.GetCustomerStatsResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Admin.GetCustomerStats.GetCustomerStatsQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "BlockCustomer",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Admin.BlockCustomer.BlockCustomerCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerCrud.v1.BlockCustomerResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Admin.BlockCustomer.BlockCustomerCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "UnblockCustomer",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Admin.UnblockCustomer.UnblockCustomerCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerCrud.v1.UnblockCustomerResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Admin.UnblockCustomer.UnblockCustomerCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "SuspendCustomer",
+      "ApplicationDelegationRequired": false,
+      "Disposition": "Reserved legacy unsupported operation: preserves its explicit Success=false response and performs no business, provider or persistence effect. This disposition does not implement or accept a suspension feature.",
+      "DispatchType": null,
+      "DispatchMethod": null,
+      "RequestTypes": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "RestoreCustomerProfile",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.RestoreProfile.RestoreProfileCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerProfile.v1.CustomerProfileModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.RestoreProfile.RestoreProfileCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
+      "Method": "PermanentlyDeleteCustomerProfile",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.PermanentlyDeleteProfile.PermanentlyDeleteProfileCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(``0,System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.PermanentlyDeleteProfile.PermanentlyDeleteProfileCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "GetProfile",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.GetProfile.GetProfileQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.GetProfileResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.GetProfile.GetProfileQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "GetOrCreateProfile",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.GetOrCreateProfile.GetOrCreateProfileCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.GetOrCreateProfileResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.GetOrCreateProfile.GetOrCreateProfileCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "UpdateProfile",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.UpdateProfile.UpdateProfileCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.UpdateProfileResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.UpdateProfile.UpdateProfileCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "DeleteProfile",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.DeleteProfile.DeleteProfileCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.DeleteProfileResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.DeleteProfile.DeleteProfileCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "CreateCustomer",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.CreateCustomer.CreateCustomerCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.CreateCustomerResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.CreateCustomer.CreateCustomerCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "UpdateCustomer",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.UpdateCustomer.UpdateCustomerCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.UpdateCustomerResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.UpdateCustomer.UpdateCustomerCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "ExportCustomerData",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.ExportCustomerData.ExportCustomerDataCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.ExportCustomerDataResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.ExportCustomerData.ExportCustomerDataCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerManagementGrpcService",
+      "Method": "DeleteCustomerData",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Profiles.DeleteCustomerData.DeleteCustomerDataCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerManagement.v1.DeleteCustomerDataResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Profiles.DeleteCustomerData.DeleteCustomerDataCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerPreferencesGrpcService",
+      "Method": "GetPreferences",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Preferences.GetPreferences.GetPreferencesQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerPreferencesManagement.v1.GetPreferencesResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Preferences.GetPreferences.GetPreferencesQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerPreferencesGrpcService",
+      "Method": "UpdatePreferences",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Preferences.UpdatePreferences.UpdatePreferencesCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerPreferencesManagement.v1.UpdatePreferencesResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Preferences.UpdatePreferences.UpdatePreferencesCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerPreferencesGrpcService",
+      "Method": "UpdateNotificationChannels",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Preferences.UpdateNotificationChannels.UpdateNotificationChannelsCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerPreferencesManagement.v1.UpdateNotificationChannelsResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Preferences.UpdateNotificationChannels.UpdateNotificationChannelsCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.CustomerPreferencesGrpcService",
+      "Method": "UpdateNotificationTypes",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Preferences.UpdateNotificationTypes.UpdateNotificationTypesCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.CustomerPreferencesManagement.v1.UpdateNotificationTypesResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Preferences.UpdateNotificationTypes.UpdateNotificationTypesCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "SealDeliveryContact",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactRevisionModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):10:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.Seal",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):4:DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):5:DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):6:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):7:System.DateTimeOffset?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):8:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):9:System.Guid?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "ResolveLiabilityContact",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.LiabilityContactVerificationModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.LiabilityAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveLiabilityContactRequest,Grpc.Core.ServerCallContext,System.Boolean)",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.LiabilityAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveLiabilityContactRequest,Grpc.Core.ServerCallContext,System.Boolean):2:bool:false",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.ResolveLiability",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):3:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):5:DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):6:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):7:System.DateTimeOffset?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "RevalidateLiabilityContact",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.LiabilityContactVerificationModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.LiabilityAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveLiabilityContactRequest,Grpc.Core.ServerCallContext,System.Boolean)",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.LiabilityAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveLiabilityContactRequest,Grpc.Core.ServerCallContext,System.Boolean):2:bool:true",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.ResolveLiability",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):3:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):5:DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):6:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):7:System.DateTimeOffset?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "RecordDeliveryContactConsent",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactConsentModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):10:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.Consent",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):3:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):6:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):8:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):9:System.Guid?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "RevokeDeliveryContactConsent",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactConsentModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):10:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.Revoke",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):3:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):4:DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):5:DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):7:System.DateTimeOffset?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):8:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):9:System.Guid?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "ResolveRecipientContact",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.RecipientContactAccessModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.RecipientAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveRecipientContactRequest,Grpc.Core.ServerCallContext,System.Boolean)",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.RecipientAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveRecipientContactRequest,Grpc.Core.ServerCallContext,System.Boolean):2:bool:false",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.ResolveRecipient",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):3:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):7:System.DateTimeOffset?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):8:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):9:System.Guid?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.DeliveryContactGrpcService",
+      "Method": "RevalidateRecipientContact",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.RecipientContactAccessModel>. The individually captured operation enum, revalidation flag, nullable selectors and helper path remain explicit controls.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.DeliveryContacts.DeliveryContactRequest"
+      ],
+      "DispatchPath": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.RecipientAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveRecipientContactRequest,Grpc.Core.ServerCallContext,System.Boolean)",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid})"
+      ],
+      "ControlInputs": [
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.RecipientAsync(DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.ResolveRecipientContactRequest,Grpc.Core.ServerCallContext,System.Boolean):2:bool:true",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):2:F:DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation.ResolveRecipient",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):3:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):7:System.DateTimeOffset?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):8:System.Guid?:null",
+        "M:DKH.CustomerService.Api.Services.DeliveryContactGrpcService.SendAsync(Grpc.Core.ServerCallContext,DKH.CustomerService.Contracts.Customer.Api.DeliveryContact.v2.DeliveryContactCommandContextModel,DKH.CustomerService.Application.DeliveryContacts.DeliveryContactOperation,System.Nullable{System.Guid},DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactAuthority,DKH.CustomerService.Domain.Entities.DeliveryContact.DeliveryContactScope,System.Nullable{System.Guid},System.Nullable{System.DateTimeOffset},System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Guid}):9:System.Guid?:null"
+      ]
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "LinkIdentity",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.LinkIdentity.LinkIdentityCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.ExternalIdentity.v1.ExternalIdentityModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.LinkIdentity.LinkIdentityCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "UnlinkIdentity",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.UnlinkIdentity.UnlinkIdentityCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(``0,System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.UnlinkIdentity.UnlinkIdentityCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "DeleteIdentity",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.DeleteIdentity.DeleteIdentityCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(``0,System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.DeleteIdentity.DeleteIdentityCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "ListIdentities",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.ListIdentities.ListIdentitiesQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.IdentityLinking.v1.ListIdentitiesResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.ListIdentities.ListIdentitiesQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "FindByExternalIdentity",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.FindByExternalIdentity.FindByExternalIdentityQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerProfile.v1.CustomerProfileModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.FindByExternalIdentity.FindByExternalIdentityQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "MergeProfiles",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.MergeProfiles.MergeProfilesCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.CustomerProfile.v1.CustomerProfileModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.MergeProfiles.MergeProfilesCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "RestoreIdentity",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.RestoreIdentity.RestoreIdentityCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.ExternalIdentity.v1.ExternalIdentityModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.RestoreIdentity.RestoreIdentityCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.IdentityLinkingGrpcService",
+      "Method": "PermanentlyDeleteIdentity",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ExternalIdentities.PermanentlyDeleteIdentity.PermanentlyDeleteIdentityCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(``0,System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ExternalIdentities.PermanentlyDeleteIdentity.PermanentlyDeleteIdentityCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ProductCollectionGrpcService",
+      "Method": "AddToCollection",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ProductCollection.AddToCollection.AddToCollectionCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.ProductCollection.v1.ProductCollectionItemModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ProductCollection.AddToCollection.AddToCollectionCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ProductCollectionGrpcService",
+      "Method": "UpdateCollectionItem",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ProductCollection.UpdateCollectionItem.UpdateCollectionItemCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.ProductCollection.v1.ProductCollectionItemModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ProductCollection.UpdateCollectionItem.UpdateCollectionItemCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ProductCollectionGrpcService",
+      "Method": "RemoveFromCollection",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ProductCollection.RemoveFromCollection.RemoveFromCollectionCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<Google.Protobuf.WellKnownTypes.Empty>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ProductCollection.RemoveFromCollection.RemoveFromCollectionCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ProductCollectionGrpcService",
+      "Method": "GetCollection",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ProductCollection.GetCollection.GetCollectionQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.ProductCollection.v1.ProductCollectionListModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ProductCollection.GetCollection.GetCollectionQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.ProductCollectionGrpcService",
+      "Method": "GetCollectionItem",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.ProductCollection.GetCollectionItem.GetCollectionItemQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Models.ProductCollection.v1.ProductCollectionItemModel>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.ProductCollection.GetCollectionItem.GetCollectionItemQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.WishlistGrpcService",
+      "Method": "GetWishlist",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Wishlists.GetWishlist.GetWishlistQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.WishlistManagement.v1.GetWishlistResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Wishlists.GetWishlist.GetWishlistQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.WishlistGrpcService",
+      "Method": "AddToWishlist",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Wishlists.AddToWishlist.AddToWishlistCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.WishlistManagement.v1.AddToWishlistResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Wishlists.AddToWishlist.AddToWishlistCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.WishlistGrpcService",
+      "Method": "RemoveFromWishlist",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Wishlists.RemoveFromWishlist.RemoveFromWishlistCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.WishlistManagement.v1.RemoveFromWishlistResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Wishlists.RemoveFromWishlist.RemoveFromWishlistCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.WishlistGrpcService",
+      "Method": "CheckProductInWishlist",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Wishlists.CheckProductInWishlist.CheckProductInWishlistQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.WishlistManagement.v1.CheckProductInWishlistResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Wishlists.CheckProductInWishlist.CheckProductInWishlistQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.WishlistGrpcService",
+      "Method": "ClearWishlist",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Wishlists.ClearWishlist.ClearWishlistCommand. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.WishlistManagement.v1.ClearWishlistResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Wishlists.ClearWishlist.ClearWishlistCommand"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    },
+    {
+      "Transport": "DKH.CustomerService.Api.Services.WishlistGrpcService",
+      "Method": "GetWishlistCount",
+      "ApplicationDelegationRequired": true,
+      "Disposition": "Typed DKH.CustomerService.Application.Wishlists.GetWishlistCount.GetWishlistCountQuery. Existing authenticated request/actor selection and caller cancellation are retained; the completed Application result maps to System.Threading.Tasks.Task<DKH.CustomerService.Contracts.Customer.Api.WishlistManagement.v1.GetWishlistCountResponse>.",
+      "DispatchType": "MediatR.ISender",
+      "DispatchMethod": "Send",
+      "DispatchMemberId": "M:MediatR.ISender.Send``1(MediatR.IRequest{``0},System.Threading.CancellationToken)",
+      "RequestTypes": [
+        "DKH.CustomerService.Application.Wishlists.GetWishlistCount.GetWishlistCountQuery"
+      ],
+      "DispatchPath": [],
+      "ControlInputs": []
+    }
+  ]
+}

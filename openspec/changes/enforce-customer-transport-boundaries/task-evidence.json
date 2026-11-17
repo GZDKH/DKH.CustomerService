@@ -3,7 +3,7 @@
   "delivery_owner": "gzdkh/services/DKH.CustomerService#57",
   "stage": "draft",
   "task_file": "tasks.md",
-  "next_action": "Save verified runtime relocation; complete genuine canonical Customer input admission/distribution and whole-owner semantic inventory before qualification.",
+  "next_action": "Finish canonical producer helper-body support and accepted immutable distribution; complete current-source owner controls/review and common MR delivery. Runtime relocation619cases passed; no whole-owner qualification claimed.",
   "tasks": {
     "1.1": {
       "state": "verified",
@@ -29,6 +29,15 @@
     "2.2": {
       "state": "pending",
       "reason": "Complete owner implementation and named verification/delivery evidence remain pending"
+    },
+    "1.4": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/enforce-customer-transport-boundaries/evidence/complete-runtime-authoring.json"
+        }
+      ]
     }
   }
 }
