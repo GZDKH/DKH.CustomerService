@@ -11,14 +11,16 @@ namespace DKH.CustomerService.IntegrationTests.Architecture;
 
 public sealed partial class CustomerTransportBoundaryTests
 {
+    private const string EngineManifestSha256 = "d06b84dae35eaf7aac0076f4543ad25cc2ea7f9cf2238cb7ce9e0d7941588658";
     private static readonly JsonSerializerOptions EvidenceJsonOptions = new() { WriteIndented = true };
 
     [Fact]
     public void Every_current_registered_production_rpc_has_an_explicit_compiler_bound_disposition()
     {
+        var target = CustomerBoundaryCompilation.FindTarget();
+        VerifyEngineBinding(target.RepositoryRoot);
         var fixture = CustomerBoundaryCompilation.Current;
         var compilation = fixture.Compilation;
-        var target = CustomerBoundaryCompilation.FindTarget();
         var manifest = ReadManifest();
         var transports = Types(compilation.Assembly.GlobalNamespace).Where(IsGrpcTransport).ToArray();
         var actual = transports.SelectMany(type => type.GetMembers().OfType<IMethodSymbol>()
@@ -114,8 +116,8 @@ public sealed partial class CustomerTransportBoundaryTests
         File.WriteAllText(Path.Combine(output, "production-roles.json"), JsonSerializer.Serialize(new
         {
             Target = target,
-            EngineBindingState = File.Exists(Path.Combine(output, "..", "..", "Architecture", "Engine", "engine-candidate.json"))
-                ? "authoring-only-unqualified" : "accepted-publisher-binding-required",
+            EngineBindingState = "accepted-immutable-publisher-binding",
+            EngineManifestSha256,
             Operations = results,
             Scope = "Customer owner only; no production business acceptance or global A7.1 acceptance",
         }, EvidenceJsonOptions));
@@ -140,12 +142,16 @@ public sealed partial class CustomerTransportBoundaryTests
 
     [Fact]
     public void Qualification_requires_the_accepted_immutable_engine_binding()
+        => VerifyEngineBinding(CustomerBoundaryCompilation.FindTarget().RepositoryRoot);
+
+    private static void VerifyEngineBinding(string repositoryRoot)
     {
-        var root = CustomerBoundaryCompilation.FindTarget().RepositoryRoot;
-        var directory = Path.Combine(root, "tests", "DKH.CustomerService.IntegrationTests", "Architecture", "Engine");
+        var directory = Path.Combine(repositoryRoot, "tests", "DKH.CustomerService.IntegrationTests", "Architecture", "Engine");
         File.Exists(Path.Combine(directory, "engine-candidate.json")).Should().BeFalse(
             "authoring-only producer source cannot qualify receiving delivery");
         var bytes = File.ReadAllBytes(Path.Combine(directory, "engine-binding.json"));
+        Convert.ToHexStringLower(SHA256.HashData(bytes)).Should().Be(EngineManifestSha256,
+            "qualification requires the exact accepted AgentRules publisher manifest");
         using var manifest = JsonDocument.Parse(bytes);
         foreach (var member in manifest.RootElement.GetProperty("engine_members").EnumerateArray())
         {

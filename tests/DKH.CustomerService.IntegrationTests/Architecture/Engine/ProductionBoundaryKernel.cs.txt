@@ -230,10 +230,13 @@ internal static class ProductionBoundaryKernel
                     && SymbolEqualityComparer.Default.Equals(call.TargetMethod.ContainingType, transport)
                     && visited.Add(call.TargetMethod))
                 {
-                    foreach (var syntax in call.TargetMethod.DeclaringSyntaxReferences)
+                    // A partial definition has no executable operation. Analyze the actual
+                    // implementation, including captured generator output, rather than skip it.
+                    var implementation = call.TargetMethod.PartialImplementationPart ?? call.TargetMethod;
+                    foreach (var syntax in implementation.DeclaringSyntaxReferences)
                     {
                         var nested = compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax.GetSyntax())
-                            ?? throw new InvalidOperationException("Transport helper body unresolved.");
+                            ?? throw new InvalidOperationException("Transport helper body unresolved: " + implementation);
                         foreach (var child in Expand(nested, visited))
                         {
                             yield return child;

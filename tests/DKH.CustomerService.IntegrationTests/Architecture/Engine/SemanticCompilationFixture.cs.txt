@@ -503,7 +503,7 @@ internal sealed class SemanticCompilationFixture
     internal static int CompilerExecutionBudget(CompilerDiagnosticPurpose purpose)
         => purpose switch
         {
-            CompilerDiagnosticPurpose.CopiedBuild => 180_000,
+            CompilerDiagnosticPurpose.CopiedBuild => 300_000,
             CompilerDiagnosticPurpose.Capture or CompilerDiagnosticPurpose.LockTimeout or CompilerDiagnosticPurpose.CapturePropertyReadback => 60_000,
             _ => throw new InvalidOperationException("Unknown compiler diagnostic purpose."),
         };

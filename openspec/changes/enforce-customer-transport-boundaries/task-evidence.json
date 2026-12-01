@@ -3,7 +3,7 @@
   "delivery_owner": "gzdkh/services/DKH.CustomerService#57",
   "stage": "draft",
   "task_file": "tasks.md",
-  "next_action": "Finish canonical producer helper-body support and accepted immutable distribution; complete current-source owner controls/review and common MR delivery. Runtime relocation619cases passed; no whole-owner qualification claimed.",
+  "next_action": "Verify the accepted immutable engine on current Customer source, then finish owner controls, current-source review and common MR delivery.",
   "tasks": {
     "1.1": {
       "state": "verified",
@@ -16,7 +16,7 @@
     },
     "1.2": {
       "state": "pending",
-      "reason": "Complete owner implementation and named verification/delivery evidence remain pending"
+      "reason": "The accepted immutable publisher input is integrated. Current Customer compiler and individual operation verification remain pending."
     },
     "1.3": {
       "state": "pending",
