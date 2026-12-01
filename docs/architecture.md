@@ -65,6 +65,12 @@ Dependencies flow inward: Api -> Application -> Domain. Infrastructure implement
 
 Commands and queries are separated into distinct handler classes under `Application/Features/<Entity>/Commands/` and `Application/Features/<Entity>/Queries/`.
 
+### Contact verification use cases
+
+The verification transport retains self-access authorization, caller matching and storefront resolution, then delegates its four methods to `Application/ContactVerification/IContactVerificationUseCases`. The scoped implementation owns profile lookup, stored-contact comparison, the existing verification-provider call and success-only persistence. Email comparison ignores case, phone comparison is ordinal, and both compare trimmed values while forwarding the stored contact to the provider.
+
+This direct Application port preserves the existing provider/transaction boundary. The Platform MediatR relational outbox pipeline wraps handlers in a transaction; contact verification keeps provider effects at their previous position and uses the existing repository save behavior. Provider failures/unavailability, status/error/expiry mapping and caller cancellation remain unchanged.
+
 ### DDD with Aggregate Root
 
 `CustomerProfileEntity` is the single aggregate root. All mutations to child entities (addresses, wishlist items, external identities) go through the aggregate or are scoped to the aggregate boundary.
@@ -130,3 +136,14 @@ graph LR
 | Port | `5010` | gRPC service port |
 
 *Last updated: February 2026*
+
+
+## Application transport boundaries (Customer #57)
+
+Contact verification enters `IContactVerificationUseCases` through four typed methods. The existing verification provider and repository remain inside Application. The transport retains its authentication metadata and storefront selection. Direct calls preserve the original provider/save boundary without placing an external verification send inside a MediatR transaction retry.
+
+`CustomerStorefrontMembership.EnsureAsync` preserves the two existing command executions: complete account ensure, resolve the current storefront, then take the authentication timestamp and ensure membership. A request-local callback keeps scope refusal after account completion. No enclosing transaction or retry is added.
+
+Delivery-contact selectors are constructed and validated by `DeliveryContactInputs` before dispatch. `NotificationRecipientIdentity` retains the configured issuer alias and opaque subject normalization. These moves preserve existing delivery-contact and notification policies; their separately owned acceptance remains separate.
+
+The owner-local compiler manifest declares all 88 registered RPCs individually, covering 74 Application dispatch groups and 14 existing technical adapters. Generic Address helpers bind concrete request and reply symbols at their actual caller. Notification recipient reads retain the caller token linked to the same HTTP request-abort lifetime and the existing five-second window. Compiler controls refuse substituted requests, inputs, tokens and discarded completion. Qualification checks the pinned publisher manifest and each unchanged engine member before recording compiler-bound operations. [Accepted Common 1.2.5 engine](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/2a6b48d52dc278db8f19a6e46cfbdecb30e8f4ca/docs/verification/a71-common125-engine.md)

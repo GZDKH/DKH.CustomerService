@@ -2,7 +2,6 @@ using DKH.CustomerService.Api.NotificationRecipients;
 using DKH.CustomerService.Application.CustomerAccounts;
 using DKH.CustomerService.Application.NotificationRecipients;
 using DKH.CustomerService.Contracts.Customer.Api.NotificationRecipient.v2;
-using DKH.CustomerService.Domain.Entities.CustomerAccount;
 using DKH.Platform.Grpc.Common.Types;
 using DKH.Platform.MultiTenancy;
 using Google.Protobuf.WellKnownTypes;
@@ -52,17 +51,7 @@ public sealed class NotificationRecipientGrpcService(CurrentNotificationRecipien
                 throw new ArgumentException("An exact consistent storefront/profile is required.");
             }
 
-            var issuer = CustomerAccountEntity.NormalizeIdentityIssuer(original.OriginalActorIssuer);
-            var external = configuration["Platform:Auth:Keycloak:ExternalAuthServerUrl"];
-            var server = configuration["Platform:Auth:Keycloak:AuthServerUrl"];
-            var realm = configuration["Platform:Auth:Keycloak:Realm"];
-            if (!string.IsNullOrWhiteSpace(external) && !string.IsNullOrWhiteSpace(server) && !string.IsNullOrWhiteSpace(realm) &&
-                issuer == CustomerAccountEntity.NormalizeIdentityIssuer($"{external.TrimEnd('/')}/realms/{realm.Trim('/')}"))
-            {
-                issuer = CustomerAccountEntity.NormalizeIdentityIssuer($"{server.TrimEnd('/')}/realms/{realm.Trim('/')}");
-            }
-
-            var identity = new CustomerAccountIdentity(issuer, CustomerAccountEntity.NormalizeIdentitySubject(original.OriginalActorSubject));
+            var identity = NotificationRecipientIdentity.Resolve(original.OriginalActorIssuer, original.OriginalActorSubject, configuration);
             var source = await recipients.ReadAsync(identity, storefront, profile, caller.TokenValidUntil, Current, window.Token);
             await Current(window.Token);
             var result = new NotificationRecipientModel

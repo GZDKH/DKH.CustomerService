@@ -1,0 +1,324 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace DKH.CommerceNetworkService.IntegrationTests.Architecture;
+
+internal sealed record ProductionRoles(string Transport, string Method, string[] Repositories,
+    string[] Applications, string[] Decisions, string[] TechnicalWrappers, string? MethodDeclarationId = null, string[]? DecisionInputs = null);
+
+internal sealed record ProductionFinding(string Id, string Kind, string OwnerAssembly, string Member, string Target,
+    string SourceSha256, string Path, int Line, string Operation);
+
+internal sealed record FindingException(string FindingId, string OwnerAssembly, string Member, string Target, string SourceSha256,
+    string Reason, string RegressionTest, DateTimeOffset ExpiresUtc);
+
+internal sealed record ProductionAnalysis(int ApplicationDelegations, int TechnicalCalls,
+    IReadOnlyList<ProductionFinding> Findings);
+
+internal static class ProductionBoundaryKernel
+{
+    internal static ProductionAnalysis Analyze(CSharpCompilation compilation, ProductionRoles roles)
+    {
+        SemanticCompilationFixture.RequireCompilation(compilation);
+        INamedTypeSymbol Resolve(string name) => compilation.GetTypeByMetadataName(name)
+            ?? throw new InvalidOperationException("Missing or ambiguous boundary role: " + name);
+        var transport = Resolve(roles.Transport);
+        var methods = transport.GetMembers(roles.Method).OfType<IMethodSymbol>().ToArray();
+        if (roles.MethodDeclarationId is { } declarationId)
+        {
+            if (string.IsNullOrWhiteSpace(declarationId) || declarationId.Length > 4096
+                || !declarationId.StartsWith("M:", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Exact operation declaration identity is invalid.");
+            }
+
+            methods = [.. methods.Where(method => string.Equals(method.GetDocumentationCommentId(), declarationId,
+                StringComparison.Ordinal))];
+        }
+
+        if (methods.Length != 1 || methods[0].DeclaringSyntaxReferences.Length != 1)
+        {
+            throw new InvalidOperationException("Selected operation must resolve exactly once.");
+        }
+
+        var member = methods[0];
+        var reference = member.DeclaringSyntaxReferences[0];
+        var model = compilation.GetSemanticModel(reference.SyntaxTree);
+        var root = model.GetOperation(reference.GetSyntax())
+            ?? throw new InvalidOperationException("Selected operation body is unresolved.");
+        var memberId = member.GetDocumentationCommentId() ?? throw new InvalidOperationException("Member identity missing.");
+        return AnalyzeOperation(compilation, roles, root, transport, memberId, useEf: true);
+    }
+
+    internal static ProductionAnalysis AnalyzeMapPost(CSharpCompilation compilation, ProductionRoles roles,
+        string sourcePath, string route, bool useEf)
+    {
+        SemanticCompilationFixture.RequireCompilation(compilation);
+        var extensions = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions");
+        if (extensions?.ContainingAssembly.Identity.Name != "Microsoft.AspNetCore.Routing")
+        {
+            throw new InvalidOperationException("Minimal API registration role is unresolved.");
+        }
+
+        var matches = compilation.SyntaxTrees.SelectMany(tree =>
+        {
+            var model = compilation.GetSemanticModel(tree);
+            return tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Select(syntax => model.GetOperation(syntax)).OfType<IInvocationOperation>();
+        }).Where(call =>
+            call.TargetMethod.Name == "MapPost"
+            && SymbolEqualityComparer.Default.Equals((call.TargetMethod.ReducedFrom ?? call.TargetMethod).ContainingType, extensions)
+            && call.Arguments.Any(argument => argument.Parameter?.Name == "pattern"
+                && argument.Value.ConstantValue is { HasValue: true, Value: string value }
+                && string.Equals(value, route, StringComparison.Ordinal))).ToArray();
+        if (matches.Length != 1
+            || !string.Equals(matches[0].Syntax.SyntaxTree.FilePath, sourcePath, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Selected route must resolve exactly once in its declared source.");
+        }
+
+        var handler = matches[0].Arguments.Single(argument => argument.Parameter?.Name == "handler").Value;
+        if (handler is IConversionOperation conversion)
+        {
+            handler = conversion.Operand;
+        }
+
+        if (handler is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation operation })
+        {
+            throw new InvalidOperationException("Selected route must bind one anonymous handler.");
+        }
+
+        return AnalyzeOperation(compilation, roles, operation.Body, operation.Symbol.ContainingType,
+            $"MapPost:{route}", useEf);
+    }
+
+    private static ProductionAnalysis AnalyzeOperation(CSharpCompilation compilation, ProductionRoles roles,
+        IOperation root, INamedTypeSymbol transport, string memberId, bool useEf)
+    {
+        INamedTypeSymbol Resolve(string name) => compilation.GetTypeByMetadataName(name)
+            ?? throw new InvalidOperationException("Missing or ambiguous boundary role: " + name);
+        var db = useEf ? Resolve("Microsoft.EntityFrameworkCore.DbContext") : null;
+        var set = useEf ? Resolve("Microsoft.EntityFrameworkCore.DbSet`1") : null;
+        INamedTypeSymbol[] efExtensions = useEf
+            ? [Resolve("Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions"),
+                Resolve("Microsoft.EntityFrameworkCore.RelationalQueryableExtensions")]
+            : [];
+        if (useEf && (db!.ContainingAssembly.Identity.Name != "Microsoft.EntityFrameworkCore"
+            || set!.ContainingAssembly.Identity.Name != "Microsoft.EntityFrameworkCore"
+            || efExtensions[0].ContainingAssembly.Identity.Name != "Microsoft.EntityFrameworkCore"
+            || efExtensions[1].ContainingAssembly.Identity.Name != "Microsoft.EntityFrameworkCore.Relational"))
+        {
+            throw new InvalidOperationException("EF role assembly identity does not match actual compiler metadata.");
+        }
+
+        var queryable = Resolve("System.Linq.Queryable");
+        var enumerable = Resolve("System.Linq.Enumerable");
+        var repositories = roles.Repositories.Select(Resolve).ToArray();
+        var applications = roles.Applications.Select(Resolve).ToArray();
+        var decisions = roles.Decisions.Select(Resolve).ToArray();
+        var wrappers = roles.TechnicalWrappers.Select(Resolve).ToArray();
+        var decisionInputs = (roles.DecisionInputs ?? []).Select(id =>
+        {
+            var symbols = DocumentationCommentId.GetSymbolsForDeclarationId(id, compilation);
+            if (symbols.Length != 1 || symbols[0] is not (IPropertySymbol or IFieldSymbol))
+            {
+                throw new InvalidOperationException("Missing or ambiguous decision input: " + id);
+            }
+
+            return symbols[0];
+        }).ToHashSet(SymbolEqualityComparer.Default);
+        var findings = new List<ProductionFinding>();
+        var delegations = 0;
+        var technical = 0;
+        foreach (var operation in Expand(root, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+        {
+            if (operation.Kind == OperationKind.Invalid)
+            {
+                throw new InvalidOperationException("Unresolved operation is forbidden.");
+            }
+
+            if (operation is IInvocationOperation invocation)
+            {
+                var target = (invocation.TargetMethod.ReducedFrom ?? invocation.TargetMethod).OriginalDefinition;
+                var receiver = invocation.Instance?.Type;
+                if (Matches(receiver, db) || Matches(receiver, set)
+                    || Matches(target.ContainingType, db) || Matches(target.ContainingType, set)
+                    || efExtensions.Any(type => Matches(target.ContainingType, type))
+                    || ((SymbolEqualityComparer.Default.Equals(target.ContainingType, queryable)
+                            || SymbolEqualityComparer.Default.Equals(target.ContainingType, enumerable))
+                        && invocation.Arguments.Where(argument => argument.Parameter?.Ordinal == 0)
+                            .Any(argument => Walk(argument.Value).Any(value => Matches(value.Type, set)))))
+                {
+                    Add("Persistence", target, operation);
+                }
+                else if (repositories.Any(type => Matches(receiver, type) || Matches(target.ContainingType, type)))
+                {
+                    Add("Repository", target, operation);
+                }
+                else if (decisions.Any(type => Matches(target.ContainingType, type)))
+                {
+                    Add("BusinessDecision", target, operation);
+                }
+                else if (applications.Any(type => Matches(receiver, type) || Matches(target.ContainingType, type)))
+                {
+                    delegations++;
+                }
+                else if (wrappers.Any(type => Matches(target.ContainingType, type)))
+                {
+                    technical++;
+                }
+            }
+            else if (operation is IAssignmentOperation assignment && DecisionWrite(assignment.Target) is { } assignedMember)
+            {
+                Add("BusinessDecision", assignedMember, operation);
+            }
+            else if (operation is IIncrementOrDecrementOperation increment && DecisionWrite(increment.Target) is { } incrementedMember)
+            {
+                Add("BusinessDecision", incrementedMember, operation);
+            }
+            else if (operation is IObjectCreationOperation creation && decisions.Any(type => Matches(creation.Type, type)))
+            {
+                Add("BusinessDecision", creation.Constructor ?? (ISymbol)creation.Type!, operation);
+            }
+            else if (operation is IPropertyReferenceOperation decisionProperty &&
+                     decisionInputs.Contains(decisionProperty.Property.OriginalDefinition))
+            {
+                Add("BusinessDecision", decisionProperty.Property, operation);
+            }
+            else if (operation is IFieldReferenceOperation decisionField &&
+                     decisionInputs.Contains(decisionField.Field.OriginalDefinition))
+            {
+                Add("BusinessDecision", decisionField.Field, operation);
+            }
+            else if (operation is IPropertyReferenceOperation property
+                     && (Matches(property.Instance?.Type, db) || Matches(property.Type, set)))
+            {
+                Add("Persistence", property.Property, operation);
+            }
+            else if (operation is IFieldReferenceOperation field && Matches(field.Type, set))
+            {
+                Add("Persistence", field.Field, operation);
+            }
+            else if (operation is IParameterReferenceOperation parameter && Matches(parameter.Type, set))
+            {
+                Add("Persistence", parameter.Parameter, operation);
+            }
+        }
+
+        return new ProductionAnalysis(delegations, technical, [.. findings.DistinctBy(item => item.Id)]);
+
+        ISymbol? DecisionWrite(IOperation target)
+            => target switch
+            {
+                IPropertyReferenceOperation property when decisions.Any(type => Matches(property.Instance?.Type, type)
+                    || Matches(property.Property.ContainingType, type)) => property.Property,
+                IFieldReferenceOperation field when decisions.Any(type => Matches(field.Instance?.Type, type)
+                    || Matches(field.Field.ContainingType, type)) => field.Field,
+                _ => null,
+            };
+
+        IEnumerable<IOperation> Expand(IOperation body, HashSet<ISymbol> visited)
+        {
+            foreach (var operation in Walk(body))
+            {
+                yield return operation;
+                if (operation is IInvocationOperation call
+                    && SymbolEqualityComparer.Default.Equals(call.TargetMethod.ContainingType, transport)
+                    && visited.Add(call.TargetMethod))
+                {
+                    // A partial definition has no executable operation. Analyze the actual
+                    // implementation, including captured generator output, rather than skip it.
+                    var implementation = call.TargetMethod.PartialImplementationPart ?? call.TargetMethod;
+                    foreach (var syntax in implementation.DeclaringSyntaxReferences)
+                    {
+                        var nested = compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax.GetSyntax())
+                            ?? throw new InvalidOperationException("Transport helper body unresolved: " + implementation);
+                        foreach (var child in Expand(nested, visited))
+                        {
+                            yield return child;
+                        }
+                    }
+                }
+            }
+        }
+
+        void Add(string kind, ISymbol target, IOperation operation)
+        {
+            var targetId = target.GetDocumentationCommentId()
+                ?? (target is IParameterSymbol parameter
+                    ? parameter.ContainingSymbol.GetDocumentationCommentId() + "#parameter:" + parameter.Ordinal
+                    : throw new InvalidOperationException("Target identity missing."));
+            var sourceHash = Hash(operation.Syntax.SyntaxTree.GetText().ToString());
+            var span = operation.Syntax.Span;
+            var id = Hash($"{compilation.AssemblyName}|{kind}|{memberId}|{targetId}|{sourceHash}|{span.Start}|{span.Length}");
+            findings.Add(new ProductionFinding(id, kind, compilation.AssemblyName!, memberId, targetId, sourceHash,
+                operation.Syntax.SyntaxTree.FilePath, operation.Syntax.GetLocation().GetLineSpan().StartLinePosition.Line + 1,
+                operation.Kind.ToString()));
+        }
+    }
+
+    internal static ProductionFinding[] ApplyExceptions(ProductionAnalysis analysis,
+        IReadOnlyList<FindingException> exceptions, DateTimeOffset now, HashSet<string> regressionTests)
+    {
+        if (exceptions.Select(item => item.FindingId).Distinct(StringComparer.Ordinal).Count() != exceptions.Count)
+        {
+            throw new InvalidOperationException("Duplicate finding exceptions are forbidden.");
+        }
+
+        foreach (var exception in exceptions)
+        {
+            var finding = analysis.Findings.SingleOrDefault(item => item.Id == exception.FindingId)
+                ?? throw new InvalidOperationException("Exception does not match a current finding.");
+            if (exception.OwnerAssembly != finding.OwnerAssembly || exception.Member != finding.Member || exception.Target != finding.Target
+                || exception.SourceSha256 != finding.SourceSha256
+                || string.IsNullOrWhiteSpace(exception.Reason) || exception.Reason.Length > 240
+                || exception.Reason.Contains('*', StringComparison.Ordinal)
+                || !regressionTests.Contains(exception.RegressionTest)
+                || exception.ExpiresUtc.Offset != TimeSpan.Zero || exception.ExpiresUtc <= now
+                || exception.ExpiresUtc > now.AddDays(30))
+            {
+                throw new InvalidOperationException("Exception scope, reason, regression test or UTC expiry is invalid.");
+            }
+        }
+
+        // Findings remain visible in the original analysis, even when temporarily excepted.
+        return [.. analysis.Findings.Where(finding => !exceptions.Any(item => item.FindingId == finding.Id))];
+    }
+
+    private static bool Matches(ITypeSymbol? candidate, INamedTypeSymbol? expected)
+    {
+        if (expected is null)
+        {
+            return false;
+        }
+
+        for (var current = candidate as INamedTypeSymbol; current is not null; current = current.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, expected.OriginalDefinition)
+                || current.AllInterfaces.Any(type => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, expected.OriginalDefinition)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<IOperation> Walk(IOperation operation)
+    {
+        yield return operation;
+        foreach (var child in operation.ChildOperations)
+        {
+            foreach (var nested in Walk(child))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+}

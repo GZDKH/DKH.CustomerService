@@ -1,0 +1,1681 @@
+using System.Buffers.Binary;
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace DKH.CommerceNetworkService.IntegrationTests.Architecture;
+
+// Owner-local finite kernel; selected production diagnostics are a forbidden
+// baseline, not proof of owner-wide compliance or CI enforcement.
+internal sealed class SemanticCompilationFixture
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    // Redirected process IO must complete outside the test runner's synchronization context.
+    private static readonly string[] FileArgumentPrefixes = ["/analyzer:", "/analyzerconfig:", "/additionalfile:"];
+    private static readonly Lazy<CompilerInputs> Inputs = new(() =>
+        Task.Run(() =>
+        {
+            var target = CompilerOwnerTarget.Commerce(FindRepository());
+            return CaptureCompilerInputs(target, CompilerTargetAdmission.FromCurrentBuild(target));
+        }).GetAwaiter().GetResult());
+
+    private SemanticCompilationFixture(CSharpCompilation compilation, CompilerInputs inputs)
+    {
+        Compilation = compilation;
+        _inputs = inputs;
+    }
+
+    private readonly CompilerInputs _inputs;
+
+    internal CSharpCompilation Compilation { get; }
+
+    internal static SemanticCompilationFixture Create(params (string Path, string Source)[] sources)
+    {
+        ValidateSyntheticSources(sources);
+
+        return CreateWithInputs(Inputs.Value, sources);
+    }
+
+    internal static SemanticCompilationFixture Create(CompilerOwnerTarget target, CompilerTargetAdmission admission,
+        params (string Path, string Source)[] sources)
+    {
+        ValidateSyntheticSources(sources);
+        return CreateWithInputs(CaptureCompilerInputs(target, admission), sources);
+    }
+
+    private static void ValidateSyntheticSources((string Path, string Source)[] sources)
+    {
+        if (sources.Length == 0 || sources.Any(source => string.IsNullOrWhiteSpace(source.Source) || string.IsNullOrWhiteSpace(source.Path))
+            || sources.Select(source => Path.GetFullPath(source.Path)).Distinct(StringComparer.Ordinal).Count() != sources.Length)
+        {
+            throw new ArgumentException("Semantic fixtures require nonempty source inputs with unique identities.", nameof(sources));
+        }
+    }
+
+    private static SemanticCompilationFixture CreateWithInputs(CompilerInputs inputs, (string Path, string Source)[] sources)
+    {
+        ValidateSyntheticSources(sources);
+
+        var trees = sources.Select(source => CSharpSyntaxTree.ParseText(
+            source.Source,
+            inputs.Arguments.ParseOptions,
+            source.Path));
+        var compilation = CSharpCompilation.Create(
+            "TransportBoundaryFixture",
+            trees,
+            inputs.References,
+            inputs.Arguments.CompilationOptions
+                .WithOutputKind(OutputKind.DynamicallyLinkedLibrary)
+                .WithConcurrentBuild(false)
+                .WithMainTypeName(null));
+        var errors = compilation.GetDiagnostics()
+            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            .ToArray();
+        if (errors.Length != 0)
+        {
+            throw new InvalidOperationException(
+                "Semantic fixture compilation failed: " + string.Join("; ", errors.Select(error => error.ToString())));
+        }
+
+        var fixture = new SemanticCompilationFixture(compilation, inputs);
+        fixture.VerifyCapturedInputs();
+        return fixture;
+    }
+
+    internal static SemanticCompilationFixture CreateProduction()
+    {
+        return CreateProductionWithInputs(Inputs.Value);
+    }
+
+    internal static SemanticCompilationFixture CreateProduction(CompilerOwnerTarget target, CompilerTargetAdmission admission, Action<string>? observeEffect = null)
+        => CreateProductionWithInputs(CaptureCompilerInputs(target, admission, observeEffect));
+
+    private static SemanticCompilationFixture CreateProductionWithInputs(CompilerInputs inputs)
+    {
+        var compilation = CSharpCompilation.Create(inputs.Arguments.CompilationName,
+            inputs.Sources.Select(source => CSharpSyntaxTree.ParseText(source.Text, inputs.Arguments.ParseOptions, source.Path)),
+            inputs.References, inputs.Arguments.CompilationOptions.WithConcurrentBuild(false));
+        RequireCompilation(compilation);
+        var fixture = new SemanticCompilationFixture(compilation, inputs);
+        fixture.VerifyCapturedInputs();
+        return fixture;
+    }
+
+    internal void VerifyCapturedInputs()
+    {
+        var sharedCompilerOutput = Path.Combine(Path.GetDirectoryName(Path.Combine(_inputs.Evidence.Target.RepositoryRoot,
+            _inputs.Evidence.Target.ApiProjectRelativePath))!, "obj", "Release", "net10.0") + Path.DirectorySeparatorChar;
+        foreach (var file in _inputs.Evidence.Files)
+        {
+            // Shared SDK-generated API obj documents were checked under the capture
+            // lock and replayed from immutable bytes. A subsequent serialized Rebuild
+            // may transiently remove them; they are never reread for replay/evidence.
+            if (!file.Path.StartsWith(sharedCompilerOutput, StringComparison.Ordinal))
+            {
+                _inputs.Evidence.Admission.VerifyCapturedInput(file);
+            }
+        }
+
+        var ownerRoot = _inputs.Evidence.Target.RepositoryRoot;
+        var expectedGeneratedRoot = Path.Combine(Path.GetDirectoryName(Path.Combine(ownerRoot, _inputs.Evidence.Target.ApiProjectRelativePath))!,
+            "obj", "a71-generated", _inputs.Evidence.CaptureId);
+        if (_inputs.Evidence.GeneratedOutput != expectedGeneratedRoot)
+        {
+            throw new InvalidOperationException("Generated source root is not bound to this capture context.");
+        }
+
+        var actual = EnumerateGeneratedSources(expectedGeneratedRoot, ownerRoot).Order(StringComparer.Ordinal).ToArray();
+        if (!actual.SequenceEqual(_inputs.Evidence.GeneratedFiles))
+        {
+            throw new InvalidOperationException("Captured generator tree set changed; zero is not inferred from missing trees.");
+        }
+    }
+
+    internal void SaveInstanceCompilerEvidence(string path)
+        => File.WriteAllText(path, JsonSerializer.Serialize(_inputs.Evidence, JsonOptions));
+
+    internal static void SaveCompilerEvidence(string path)
+        => File.WriteAllText(path, JsonSerializer.Serialize(Inputs.Value.Evidence, JsonOptions));
+
+    internal static void RequireCompilation(CSharpCompilation compilation)
+    {
+        var errors = compilation.GetDiagnostics().Where(item => item.Severity == DiagnosticSeverity.Error).ToArray();
+        if (errors.Length != 0)
+        {
+            throw new InvalidOperationException("Production compiler input failed: " + string.Join("; ", errors.Select(item => item.ToString())));
+        }
+    }
+
+    internal BoundaryAnalysis AnalyzeTransport(BoundarySymbols symbols)
+    {
+        var transport = ResolveType(symbols.Transport);
+        var repository = ResolveType(symbols.Repository);
+        var application = ResolveType(symbols.Application);
+        var decision = ResolveType(symbols.BusinessDecision);
+        var dbContext = ResolveType("Microsoft.EntityFrameworkCore.DbContext");
+        var violations = new List<BoundaryViolation>();
+        var delegations = 0;
+
+        foreach (var syntax in transport.DeclaringSyntaxReferences)
+        {
+            var model = Compilation.GetSemanticModel(syntax.SyntaxTree);
+            foreach (var method in syntax.GetSyntax().DescendantNodes().OfType<MethodDeclarationSyntax>())
+            {
+                var member = model.GetDeclaredSymbol(method)
+                    ?? throw new InvalidOperationException("Transport method did not resolve.");
+                if (!SymbolEqualityComparer.Default.Equals(member.ContainingType, transport))
+                {
+                    continue;
+                }
+
+                var body = model.GetOperation(method)
+                    ?? throw new InvalidOperationException("Transport method body did not resolve.");
+                foreach (var operation in Walk(body))
+                {
+                    if (operation is IInvocationOperation invocation)
+                    {
+                        var receiver = invocation.Instance?.Type;
+                        if (IsOrDerivesFrom(receiver, dbContext))
+                        {
+                            violations.Add(Violation(BoundaryViolationKind.Persistence, member, invocation.TargetMethod, operation));
+                        }
+                        else if (ImplementsOrDerivesFrom(receiver, repository))
+                        {
+                            violations.Add(Violation(BoundaryViolationKind.Repository, member, invocation.TargetMethod, operation));
+                        }
+                        else if (ImplementsOrDerivesFrom(receiver, application))
+                        {
+                            delegations++;
+                        }
+                    }
+                    else if (operation is IObjectCreationOperation creation
+                             && SymbolEqualityComparer.Default.Equals(creation.Type, decision)
+                             && creation.Arguments.SelectMany(argument => Walk(argument.Value))
+                                 .OfType<IBinaryOperation>().Any(IsArithmetic))
+                    {
+                        violations.Add(Violation(BoundaryViolationKind.BusinessDecision, member, decision, operation));
+                    }
+                }
+            }
+        }
+
+        return new BoundaryAnalysis(delegations, violations);
+    }
+
+    private INamedTypeSymbol ResolveType(string metadataName)
+        => Compilation.GetTypeByMetadataName(metadataName)
+           ?? throw new InvalidOperationException($"Configured boundary symbol is missing or ambiguous: {metadataName}");
+
+    private static bool IsOrDerivesFrom(ITypeSymbol? type, INamedTypeSymbol expected)
+    {
+        for (var current = type as INamedTypeSymbol; current is not null; current = current.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, expected.OriginalDefinition))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ImplementsOrDerivesFrom(ITypeSymbol? type, INamedTypeSymbol expected)
+        => IsOrDerivesFrom(type, expected)
+           || type is INamedTypeSymbol named && named.AllInterfaces.Any(candidate =>
+               SymbolEqualityComparer.Default.Equals(candidate.OriginalDefinition, expected.OriginalDefinition));
+
+    private static bool IsArithmetic(IBinaryOperation operation)
+        => operation.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract
+            or BinaryOperatorKind.Multiply or BinaryOperatorKind.Divide or BinaryOperatorKind.Remainder;
+
+    private static BoundaryViolation Violation(
+        BoundaryViolationKind kind,
+        IMethodSymbol transport,
+        ISymbol target,
+        IOperation operation)
+        => new(kind, transport.ToDisplayString(), target.ToDisplayString(), operation.Syntax.GetLocation());
+
+    private static IEnumerable<IOperation> Walk(IOperation operation)
+    {
+        yield return operation;
+        foreach (var child in operation.ChildOperations)
+        {
+            foreach (var descendant in Walk(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static CompilerInputs CaptureCompilerInputs(CompilerOwnerTarget target, CompilerTargetAdmission admission, Action<string>? observeEffect = null)
+    {
+        ArgumentNullException.ThrowIfNull(admission);
+        // All identity/source/reference checks precede any process or directory effects.
+        admission.Verify(target);
+        var sdkCli = admission.ReadSdkCliEntryPoint();
+        var inputs = CaptureCompilerInputsUnderLock(target, admission, sdkCli, observeEffect);
+        // The locked step has frozen shared obj/Release bytes. The full source closure
+        // and owner reference assemblies exclude that shared output and can be verified
+        // without extending the lock into another capture's acquisition budget.
+        admission.VerifyCapturedOwnerReferences(target, inputs.Evidence.References);
+        return inputs;
+    }
+
+    private static CompilerInputs CaptureCompilerInputsUnderLock(CompilerOwnerTarget target, CompilerTargetAdmission admission,
+        string sdkCli, Action<string>? observeEffect)
+    {
+        var repository = target.RepositoryRoot;
+        var project = Path.Combine(repository, target.ApiProjectRelativePath);
+        var projectDirectory = Path.GetDirectoryName(project)!;
+        var captureId = Guid.NewGuid().ToString("N");
+        var obj = Path.Combine(projectDirectory, "obj");
+        CompilerTargetAdmission.RequireRegularPath(obj, repository);
+        var lockPath = Path.Combine(obj, "a71-capture.lock");
+        CompilerTargetAdmission.RequireRegularPath(lockPath, repository);
+        observeEffect?.Invoke("project-lock-open");
+        var lockClock = Stopwatch.StartNew();
+        using var captureLock = AcquireCaptureLock(lockPath, target);
+        using var ownLease = new OwnCaptureLease(lockPath, Guid.ParseExact(captureId, "N"));
+        var lockAcquisitionMilliseconds = lockClock.ElapsedMilliseconds;
+        // Full structural admission ran before the lock. Recheck every admitted
+        // byte/set here; decoding unchanged PDBs and assembly surfaces again would
+        // consume the next same-project capture's acquisition budget.
+        _ = admission.VerifyUnchangedCaptureInputs(target);
+        var generatedOutput = Path.Combine(obj, "a71-generated", captureId);
+        CompilerTargetAdmission.RequireRegularPath(generatedOutput, repository);
+        observeEffect?.Invoke("generated-directory-create");
+        if (Directory.Exists(generatedOutput) || File.Exists(generatedOutput))
+        {
+            throw new InvalidOperationException("Capture run path is already owned by another context.");
+        }
+
+        Directory.CreateDirectory(generatedOutput);
+        using var captureTiming = new CaptureLockTiming(lockClock, lockAcquisitionMilliseconds,
+            Path.Combine(generatedOutput, "capture-lock.json"));
+        var marker = new { target.OwnerRepository, target.OwnerSourceRevision, project, CaptureId = captureId };
+        File.WriteAllText(Path.Combine(generatedOutput, "ownership.json"), JsonSerializer.Serialize(marker, JsonOptions));
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+            {
+                WorkingDirectory = repository,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            },
+        };
+        // Do not wait for the enclosing dotnet test invocation's MSBuild node.
+        process.StartInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        process.StartInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        // Bound capture to the available host profile without restricting a
+        // larger host to two processors. Csc inputs and budgets are unchanged.
+        process.StartInfo.Environment["DOTNET_PROCESSOR_COUNT"] = Math.Clamp(Environment.ProcessorCount, 1, 4)
+            .ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var argument in new[]
+                 {
+                     "exec", sdkCli, "msbuild", project, "-target:Rebuild", "-property:Configuration=Release",
+                     "-property:BuildProjectReferences=false", "-property:UseSharedCompilation=false",
+                     "-property:ProvideCommandLineArgs=true", "-property:EmitCompilerGeneratedFiles=true",
+                     "-property:CompilerGeneratedFilesOutputPath=" + generatedOutput,
+                     "-property:NonExistentFile=" + Path.Combine(Path.GetTempPath(), "dkh-semantic-missing-" + Guid.NewGuid().ToString("N")),
+                     "-getItem:CscCommandLineArgs", "-getProperty:MSBuildToolsPath,MSBuildSDKsPath,NETCoreSdkVersion,MSBuildAllProjects,UseSharedCompilation", "-verbosity:quiet", "-nologo",
+                     "-nodeReuse:false", "-maxCpuCount:1",
+                 })
+        {
+            process.StartInfo.ArgumentList.Add(argument);
+        }
+
+        // Canonical Release/test build already produced project references. Rebuild
+        // only this API (including its actual generators), not the dependency graph.
+        var captureClock = Stopwatch.StartNew();
+        observeEffect?.Invoke("compiler-process-start");
+        process.Start();
+        ownLease.SetPhase(CompilerDiagnosticPhase.CompilerExecution);
+        var text = ReadOwnedCompilerProcess(process,
+            Path.Combine(generatedOutput, "compiler-process.stdout.log"),
+            Path.Combine(generatedOutput, "compiler-process.stderr.log"),
+            Path.Combine(generatedOutput, "compiler-process.json"), repository, target.OwnerSourceRevision,
+            CompilerDiagnosticPurpose.Capture, diagnosticsTarget: target);
+        ownLease.SetPhase(CompilerDiagnosticPhase.InputMaterialization);
+        captureClock.Stop();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"Compiler input capture failed with exit code {process.ExitCode}.");
+        }
+
+        using var document = JsonDocument.Parse(text);
+        var properties = document.RootElement.GetProperty("Properties");
+        if (properties.GetProperty("UseSharedCompilation").GetString() != "false")
+        {
+            throw new InvalidOperationException("Owned capture unexpectedly enabled shared compilation.");
+        }
+
+        var sdkDirectory = properties.GetProperty("MSBuildToolsPath").GetString()
+            ?? throw new InvalidOperationException("Actual capture SDK directory missing.");
+        var sdkVersion = properties.GetProperty("NETCoreSdkVersion").GetString()
+            ?? throw new InvalidOperationException("Actual capture SDK version missing.");
+        if (Path.GetFullPath(sdkDirectory) != admission.ResolvedSdkDirectory
+            || properties.GetProperty("MSBuildSDKsPath").GetString() != Path.Combine(admission.ResolvedSdkDirectory, "Sdks")
+            || sdkVersion != Path.GetFileName(admission.ResolvedSdkDirectory))
+        {
+            throw new InvalidOperationException("Actual MSBuild SDK differs from the admitted Roslyn/build closure.");
+        }
+
+        File.WriteAllText(Path.Combine(generatedOutput, "compiler-properties.json"), JsonSerializer.Serialize(new
+        {
+            UseSharedCompilation = properties.GetProperty("UseSharedCompilation").GetString(),
+            NETCoreSdkVersion = sdkVersion,
+            MSBuildSDKsPath = properties.GetProperty("MSBuildSDKsPath").GetString(),
+            RequestedProcessorCount = process.StartInfo.Environment["DOTNET_PROCESSOR_COUNT"],
+        }, JsonOptions));
+        WriteCompilerDiagnostic(target, CreateCompilerDiagnostic(CompilerDiagnosticPurpose.CapturePropertyReadback,
+            target.OwnerSourceRevision, true, true, 0, captureClock.ElapsedMilliseconds, null, null) with
+        {
+            SharedCompilationPropertyValue = false,
+        });
+
+        var imports = (properties.GetProperty("MSBuildAllProjects").GetString()
+            ?? throw new InvalidOperationException("Actual imported project receipt missing."))
+            .Split(';', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(path => admission.FingerprintCapturedInput(Path.GetFullPath(path, projectDirectory))).ToArray();
+        if (imports.Length == 0 || imports.Any(file => !admission.SourceFiles.Contains(file) && !admission.ExternalBuildInputs.Contains(file)))
+        {
+            throw new InvalidOperationException("Actual MSBuild imports differ from the pre-admitted owner/SDK/package closure.");
+        }
+
+        var commandLine = document.RootElement.GetProperty("Items").GetProperty("CscCommandLineArgs")
+            .EnumerateArray().Select(item => item.GetProperty("Identity").GetString()
+                ?? throw new InvalidOperationException("Compiler argument is null.")).ToArray();
+        if (commandLine.Length == 0)
+        {
+            throw new InvalidOperationException("Compiler input capture returned zero arguments.");
+        }
+
+        var arguments = CSharpCommandLineParser.Default.Parse(commandLine, projectDirectory, sdkDirectory: null);
+        if (arguments.Errors.Any(error => error.Severity == DiagnosticSeverity.Error)
+            || arguments.SourceFiles.IsEmpty || arguments.MetadataReferences.IsEmpty)
+        {
+            throw new InvalidOperationException("Compiler input capture contains errors or empty sources/references.");
+        }
+
+        foreach (var source in arguments.SourceFiles)
+        {
+            RequireFile(source.Path, projectDirectory);
+        }
+
+        // The actual compiler runs supplied generators during Rebuild. Its emitted
+        // trees are replayed verbatim with the exact source/reference/options inputs.
+        foreach (var argument in commandLine)
+        {
+            foreach (var prefix in FileArgumentPrefixes)
+            {
+                if (argument.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var input = admission.FingerprintCapturedInput(RequireFile(argument[prefix.Length..].Trim('"'), projectDirectory));
+                    var generatedEditorConfig = Path.Combine(projectDirectory, "obj", "Release", "net10.0",
+                        target.ExpectedCompilationName + ".GeneratedMSBuildEditorConfig.editorconfig");
+                    var derivedSdkConfig = input.Path == generatedEditorConfig;
+                    if (derivedSdkConfig)
+                    {
+                        CompilerTargetAdmission.RequireRegularPath(input.Path, repository);
+                    }
+
+                    if (!admission.SourceFiles.Contains(input) && !admission.ExternalBuildInputs.Contains(input) && !derivedSdkConfig)
+                    {
+                        throw new InvalidOperationException("Actual analyzer/config/additional input is outside the pre-admitted closure.");
+                    }
+                }
+            }
+        }
+
+        var references = arguments.MetadataReferences.Select(reference => MetadataReference.CreateFromFile(
+            RequireFile(reference.Reference, projectDirectory), reference.Properties)).ToImmutableArray<MetadataReference>();
+        if (!StringComparer.Ordinal.Equals(arguments.CompilationName, target.ExpectedCompilationName))
+        {
+            throw new InvalidOperationException("Captured assembly does not match the admitted owner.");
+        }
+
+        var generatedRoot = generatedOutput;
+        var generated = EnumerateGeneratedSources(generatedRoot, repository).Order(StringComparer.Ordinal).ToArray();
+        var inputFiles = arguments.SourceFiles.Select(source => source.Path)
+            .Concat(arguments.MetadataReferences.Select(reference => RequireFile(reference.Reference, projectDirectory)))
+            .Concat(commandLine.Where(argument => FileArgumentPrefixes
+                .Any(prefix => argument.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                .Select(argument => RequireFile(argument[(argument.IndexOf(':') + 1)..].Trim('"'), projectDirectory)))
+            .Concat(generated).Append(Path.Combine(generatedOutput, "ownership.json")).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(admission.FingerprintCapturedInput).ToArray();
+        var capturedReferences = arguments.MetadataReferences.Select(reference =>
+            new CapturedReference(CompilerFile.Read(RequireFile(reference.Reference, projectDirectory)),
+                CompilerTargetAdmission.ReadAssembly(RequireFile(reference.Reference, projectDirectory)),
+                [.. reference.Properties.Aliases], reference.Properties.EmbedInteropTypes)).ToArray();
+        var sources = arguments.SourceFiles.Select(source => RequireFile(source.Path, projectDirectory))
+            .Concat(generated).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(path => ReadSourceSnapshot(path, admission)).ToImmutableArray();
+        foreach (var file in inputFiles)
+        {
+            admission.VerifyCapturedInput(file);
+        }
+
+        return new CompilerInputs(arguments, references, sources,
+            new CompilerEvidence([process.StartInfo.FileName, .. process.StartInfo.ArgumentList], captureClock.ElapsedMilliseconds,
+                commandLine, inputFiles, generated, "actual Csc Rebuild emitted generator trees; replay is fail-closed on compiler errors",
+                target, admission, captureId, generatedOutput, capturedReferences, [.. sources.Select(source => source.Fingerprint)],
+                typeof(CSharpCompilation).Assembly.Location, CompilerTargetAdmission.ReadAssembly(typeof(CSharpCompilation).Assembly.Location), sdkDirectory, sdkVersion, imports, [.. inputFiles.Where(file => file.Path.EndsWith(".GeneratedMSBuildEditorConfig.editorconfig", StringComparison.Ordinal))]));
+    }
+
+    internal static string RequireFile(string path, string directory)
+    {
+        var absolute = Path.GetFullPath(path, directory);
+        if (!File.Exists(absolute))
+        {
+            throw new InvalidOperationException($"Compiler input file is missing: {absolute}");
+        }
+
+        return absolute;
+    }
+
+    private static string FindRepository()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "global.json"))
+                && Directory.Exists(Path.Combine(directory.FullName, "DKH.CommerceNetworkService.Api")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("The existing owner project is required for compiler input capture.");
+    }
+
+    internal static int CompilerExecutionBudget(CompilerDiagnosticPurpose purpose)
+        => purpose switch
+        {
+            CompilerDiagnosticPurpose.CopiedBuild => 300_000,
+            CompilerDiagnosticPurpose.Capture or CompilerDiagnosticPurpose.LockTimeout or CompilerDiagnosticPurpose.CapturePropertyReadback => 60_000,
+            _ => throw new InvalidOperationException("Unknown compiler diagnostic purpose."),
+        };
+
+    internal static bool FinishOwnedCompilerProcess(Func<int, bool> waitForExit, Action terminate,
+        Action<int> drain, Action<string>? observe = null, CompilerDiagnosticPurpose purpose = CompilerDiagnosticPurpose.Capture)
+    {
+        var executionBudget = CompilerExecutionBudget(purpose);
+        var finished = false;
+        var failures = new List<string>();
+        try
+        {
+            observe?.Invoke("execution-wait:" + executionBudget);
+            finished = waitForExit(executionBudget);
+        }
+        catch (Exception exception)
+        {
+            failures.Add("execution-wait:" + exception.GetType().Name);
+        }
+
+        if (!finished)
+        {
+            try
+            {
+                observe?.Invoke("owned-tree-terminate");
+                terminate();
+            }
+            catch (Exception exception)
+            {
+                failures.Add("owned-tree-terminate:" + exception.GetType().Name);
+            }
+
+            try
+            {
+                observe?.Invoke("termination-wait:10000");
+                if (!waitForExit(10_000))
+                {
+                    failures.Add("termination-wait:still-running");
+                }
+            }
+            catch (Exception exception)
+            {
+                failures.Add("termination-wait:" + exception.GetType().Name);
+            }
+        }
+
+        try
+        {
+            observe?.Invoke("pipe-drain:10000");
+            drain(10_000);
+        }
+        catch (Exception exception)
+        {
+            failures.Add("pipe-drain:" + exception.GetType().Name);
+        }
+
+        if (failures.Count != 0)
+        {
+            throw new InvalidOperationException("Owned compiler finalization failed: " + string.Join(";", failures));
+        }
+
+        return finished;
+    }
+
+    internal static string ReadOwnedCompilerProcess(Process process, string outputPath, string errorPath, string receiptPath,
+        string diagnosticsRoot, string ownerRevision, CompilerDiagnosticPurpose purpose, CompilerOwnerTarget? diagnosticsTarget = null)
+    {
+        var executionBudget = CompilerExecutionBudget(purpose);
+        // Dedicated readers cannot wait behind unrelated test worker-pool work.
+        var output = Task.Factory.StartNew(() => process.StandardOutput.ReadToEnd(), CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var error = Task.Factory.StartNew(() => process.StandardError.ReadToEnd(), CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var clock = Stopwatch.StartNew();
+        var phases = new List<string>();
+        var completed = false;
+        CompilerRunDiagnostic? diagnostic = null;
+        try
+        {
+            completed = FinishOwnedCompilerProcess(process.WaitForExit,
+                () =>
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                },
+                budget =>
+                {
+                    if (!Task.WaitAll([output, error], budget))
+                    {
+                        throw new InvalidOperationException("Owned compiler streams did not close.");
+                    }
+                }, phases.Add, purpose);
+            if (!completed)
+            {
+                diagnostic = CreateCompilerDiagnostic(purpose, ownerRevision, completed, process.HasExited,
+                    process.HasExited ? process.ExitCode : null, clock.ElapsedMilliseconds,
+                    output.IsCompletedSuccessfully ? output.Result : null, error.IsCompletedSuccessfully ? error.Result : null);
+                throw new InvalidOperationException("Owned compiler execution timed out after" + executionBudget + "ms; " + FormatCompilerDiagnostic(diagnostic));
+            }
+
+            return output.GetAwaiter().GetResult();
+        }
+        finally
+        {
+            var files = new List<object>();
+            foreach (var pair in new[] { (Task: output, Path: outputPath), (Task: error, Path: errorPath) })
+            {
+                if (!pair.Task.IsCompletedSuccessfully)
+                {
+                    continue;
+                }
+
+                File.WriteAllText(pair.Path, pair.Task.Result);
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(pair.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+
+                var bytes = File.ReadAllBytes(pair.Path);
+                files.Add(new { pair.Path, Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)), Bytes = bytes.Length });
+            }
+
+            diagnostic ??= CreateCompilerDiagnostic(purpose, ownerRevision,
+                completed, process.HasExited, process.HasExited ? process.ExitCode : null, clock.ElapsedMilliseconds,
+                output.IsCompletedSuccessfully ? output.Result : null, error.IsCompletedSuccessfully ? error.Result : null);
+            if (diagnosticsTarget is null)
+            {
+                WriteCompilerDiagnostic(diagnosticsRoot, diagnostic);
+            }
+            else
+            {
+                WriteCompilerDiagnostic(diagnosticsTarget, diagnostic);
+            }
+
+            File.WriteAllText(receiptPath, JsonSerializer.Serialize(new
+            {
+                ProcessId = process.Id,
+                ExecutionBudgetMilliseconds = executionBudget,
+                TerminationBudgetMilliseconds = 10_000,
+                DrainBudgetMilliseconds = 10_000,
+                ExecutionCompletedWithinBudget = completed,
+                HasExited = process.HasExited,
+                ExitCode = process.HasExited ? process.ExitCode : (int?)null,
+                ElapsedMilliseconds = clock.ElapsedMilliseconds,
+                Phases = phases,
+                OutputFiles = files,
+            }, JsonOptions));
+        }
+    }
+
+    internal static CompilerRunDiagnostic CreateCompilerDiagnostic(CompilerDiagnosticPurpose purpose, string ownerRevision,
+        bool completed, bool exited, int? exitCode, long elapsedMilliseconds, string? output, string? error)
+    {
+        static string? Hash(string? text) => text is null ? null
+            : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        return new CompilerRunDiagnostic(Guid.NewGuid(), purpose, ownerRevision, completed, exited, exitCode,
+            elapsedMilliseconds, output is null ? null : Encoding.UTF8.GetByteCount(output), Hash(output),
+            error is null ? null : Encoding.UTF8.GetByteCount(error), Hash(error),
+            output?.Split('\n').Count(line => line.Contains(": error ", StringComparison.Ordinal)) ?? 0,
+            output?.Split('\n').Count(line => line.Contains(": warning ", StringComparison.Ordinal)) ?? 0,
+            output?.Split('\n').Count(line => line.Contains("Determining projects to restore", StringComparison.Ordinal)) ?? 0,
+            output?.Split('\n').Count(line => line.Contains(" -> ", StringComparison.Ordinal)) ?? 0);
+    }
+
+    internal static string SerializeCompilerDiagnostic(CompilerRunDiagnostic diagnostic)
+    {
+        static bool IsHash(string? value, int length) => value is not null && value.Length == length
+            && value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+        if (diagnostic.Id == Guid.Empty || !Enum.IsDefined(diagnostic.Purpose) || !Enum.IsDefined(diagnostic.OwnHolderPhase)
+            || !IsHash(diagnostic.OwnerRevision, 40) || diagnostic.ElapsedMilliseconds < 0
+            || diagnostic.OutputBytes < 0 || diagnostic.ErrorBytes < 0 || diagnostic.OwnHolderPhaseElapsedMilliseconds < 0
+            || diagnostic.ErrorMarkers < 0 || diagnostic.WarningMarkers < 0 || diagnostic.RestoreMarkers < 0 || diagnostic.ProjectOutputMarkers < 0
+            || (diagnostic.OutputBytes is null) != (diagnostic.OutputSha256 is null)
+            || (diagnostic.ErrorBytes is null) != (diagnostic.ErrorSha256 is null)
+            || (diagnostic.OutputSha256 is not null && !IsHash(diagnostic.OutputSha256, 64))
+            || (diagnostic.ErrorSha256 is not null && !IsHash(diagnostic.ErrorSha256, 64)))
+        {
+            throw new InvalidOperationException("Invalid fixed compiler diagnostic schema.");
+        }
+
+        return JsonSerializer.Serialize(diagnostic, JsonOptions);
+    }
+
+    internal static string FormatCompilerDiagnostic(CompilerRunDiagnostic diagnostic)
+    {
+        // Validate the identical saved schema before emitting only its scalar summary.
+        _ = SerializeCompilerDiagnostic(diagnostic);
+        return "A71_COMPILER_DIAGNOSTIC=" + JsonSerializer.Serialize(diagnostic);
+    }
+
+    internal static CompilerRunDiagnostic ParseCompilerDiagnostic(string text, string ownerRevision, Guid expectedId)
+    {
+        using var document = JsonDocument.Parse(text);
+        var diagnostic = JsonSerializer.Deserialize<CompilerRunDiagnostic>(text)
+            ?? throw new InvalidOperationException("Compiler diagnostic is missing.");
+        var canonical = SerializeCompilerDiagnostic(diagnostic);
+        using var expected = JsonDocument.Parse(canonical);
+        var properties = document.RootElement.EnumerateObject().ToArray();
+        var expectedProperties = expected.RootElement.EnumerateObject().ToArray();
+        if (diagnostic.OwnerRevision != ownerRevision || diagnostic.Id != expectedId
+            || properties.Length != expectedProperties.Length
+            || properties.Select(property => property.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length
+            || properties.Any(property => !expected.RootElement.TryGetProperty(property.Name, out var value)
+                || value.GetRawText() != property.Value.GetRawText()))
+        {
+            throw new InvalidOperationException("Compiler diagnostic does not match the exact own schema/revision/identity/budgets.");
+        }
+
+        return diagnostic;
+    }
+
+    internal static void WriteCompilerDiagnostic(string root, CompilerRunDiagnostic diagnostic)
+        => WriteCompilerDiagnostic(root, "DKH.CommerceNetworkService.Api", diagnostic);
+
+    internal static void WriteCompilerDiagnostic(CompilerOwnerTarget target, CompilerRunDiagnostic diagnostic)
+    {
+        CompilerTargetAdmission.VerifyIdentity(target);
+        if (diagnostic.OwnerRevision != target.OwnerSourceRevision)
+        {
+            throw new InvalidOperationException("Diagnostic revision differs from its admitted owner.");
+        }
+
+        WriteCompilerDiagnostic(target.RepositoryRoot, Path.GetDirectoryName(target.ApiProjectRelativePath)!, diagnostic);
+    }
+
+    private static void WriteCompilerDiagnostic(string root, string apiDirectory, CompilerRunDiagnostic diagnostic)
+    {
+        var text = SerializeCompilerDiagnostic(diagnostic);
+        CompilerTargetAdmission.RequireRegularPath(root, root);
+        var directory = Path.Combine(root, apiDirectory, "obj", "a71-compiler-diagnostics");
+        CompilerTargetAdmission.RequireRegularPath(directory, root);
+        Directory.CreateDirectory(directory);
+        using var file = new FileStream(Path.Combine(directory, diagnostic.Id.ToString("N") + ".json"), FileMode.CreateNew,
+            FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(file);
+        writer.Write(text);
+    }
+
+    private sealed class OwnCaptureLease : IDisposable
+    {
+        private static readonly Dictionary<string, OwnCaptureLease> Leases = new(StringComparer.Ordinal);
+        private readonly string _path;
+        private readonly Guid _id;
+        private CompilerDiagnosticPhase _phase = CompilerDiagnosticPhase.AdmissionRecheck;
+        private long _phaseStart = Stopwatch.GetTimestamp();
+
+        internal OwnCaptureLease(string path, Guid id)
+        {
+            _path = path;
+            _id = id;
+            lock (Leases)
+            {
+                Leases.Add(path, this);
+            }
+        }
+
+        internal void SetPhase(CompilerDiagnosticPhase phase)
+        {
+            lock (Leases)
+            {
+                _phase = phase;
+                _phaseStart = Stopwatch.GetTimestamp();
+            }
+        }
+
+        internal static (bool Known, CompilerDiagnosticPhase Phase, long ElapsedMilliseconds) Snapshot(string path)
+        {
+            lock (Leases)
+            {
+                return Leases.TryGetValue(path, out var lease)
+                    ? (true, lease._phase, (long)Stopwatch.GetElapsedTime(lease._phaseStart).TotalMilliseconds)
+                    : (false, CompilerDiagnosticPhase.Unknown, 0);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (Leases)
+            {
+                if (Leases.TryGetValue(_path, out var lease) && lease._id == _id)
+                {
+                    Leases.Remove(_path);
+                }
+            }
+        }
+    }
+
+    private sealed class CaptureLockTiming(Stopwatch clock, long acquisitionMilliseconds, string receiptPath) : IDisposable
+    {
+        public void Dispose()
+        {
+            File.WriteAllText(receiptPath, JsonSerializer.Serialize(new
+            {
+                OwnHostProcessId = Environment.ProcessId,
+                AcquisitionBudgetMilliseconds = 60_000,
+                AcquisitionElapsedMilliseconds = acquisitionMilliseconds,
+                HeldElapsedMillisecondsBeforeEnclosingLockDispose = clock.ElapsedMilliseconds - acquisitionMilliseconds,
+                Scope = "This capture only; no orphan causality or external process ownership inferred",
+            }, JsonOptions));
+        }
+    }
+
+    internal static IOException CreateCaptureLockTimeoutException(CompilerRunDiagnostic diagnostic)
+        => new("Capture lock acquisition budget60000ms expired; " + FormatCompilerDiagnostic(diagnostic));
+
+    private static FileStream AcquireCaptureLock(string path, CompilerOwnerTarget target)
+    {
+        var ownerRevision = target.OwnerSourceRevision;
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                if (clock.Elapsed >= TimeSpan.FromSeconds(60))
+                {
+                    var snapshot = OwnCaptureLease.Snapshot(path);
+                    var diagnostic = CreateCompilerDiagnostic(CompilerDiagnosticPurpose.LockTimeout,
+                        ownerRevision, false, false, null, clock.ElapsedMilliseconds, null, null) with
+                    {
+                        KnownOwnHolder = snapshot.Known,
+                        OwnHolderPhase = snapshot.Phase,
+                        OwnHolderPhaseElapsedMilliseconds = snapshot.ElapsedMilliseconds,
+                    };
+                    WriteCompilerDiagnostic(target, diagnostic);
+                    throw CreateCaptureLockTimeoutException(diagnostic);
+                }
+
+                Thread.Sleep(25);
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateGeneratedSources(string directory, string ownerRoot)
+    {
+        CompilerTargetAdmission.RequireRegularPath(directory, ownerRoot);
+        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            CompilerTargetAdmission.RequireRegularPath(file, ownerRoot);
+            if (Path.GetExtension(file) == ".cs")
+            {
+                yield return file;
+            }
+        }
+
+        foreach (var child in Directory.EnumerateDirectories(directory))
+        {
+            foreach (var file in EnumerateGeneratedSources(child, ownerRoot))
+            {
+                yield return file;
+            }
+        }
+    }
+
+    private static CapturedSource ReadSourceSnapshot(string path, CompilerTargetAdmission admission)
+    {
+        var bytes = admission.ReadCapturedInput(path);
+        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return new(path, reader.ReadToEnd(), new(path, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength));
+    }
+
+    private sealed record CapturedSource(string Path, string Text, CompilerFile Fingerprint);
+    private sealed record CompilerInputs(CSharpCommandLineArguments Arguments, ImmutableArray<MetadataReference> References,
+        ImmutableArray<CapturedSource> Sources, CompilerEvidence Evidence);
+    private sealed record CompilerEvidence(string[] CaptureCommand, long CaptureElapsedMilliseconds, string[] Arguments,
+        CompilerFile[] Files, string[] GeneratedFiles, string Equivalence, CompilerOwnerTarget Target,
+        CompilerTargetAdmission Admission, string CaptureId, string GeneratedOutput, CapturedReference[] References,
+        CompilerFile[] ImmutableSourceFingerprints, string RoslynPath, AssemblyFingerprint RoslynAssembly,
+        string ResolvedSdkDirectory, string ResolvedSdkVersion, CompilerFile[] ImportedBuildFiles, CompilerFile[] DerivedSdkCompilerConfigs);
+}
+
+internal sealed record BoundarySymbols(string Transport, string Repository, string Application, string BusinessDecision);
+
+internal enum BoundaryViolationKind
+{
+    Persistence,
+    Repository,
+    BusinessDecision,
+}
+
+internal sealed record BoundaryViolation(BoundaryViolationKind Kind, string Transport, string Target, Location Location);
+
+internal sealed record BoundaryAnalysis(int ApplicationDelegations, IReadOnlyList<BoundaryViolation> Violations);
+
+internal sealed record CompilerOwnerTarget(string OwnerRepository, string OwnerSourceRevision, string RepositoryRoot,
+    string ApiProjectRelativePath, string ExpectedCompilationName)
+{
+    internal static CompilerOwnerTarget Commerce(string root)
+        => new("DKH.CommerceNetworkService", CompilerTargetAdmission.ReadSourceEpoch(root, "DKH.CommerceNetworkService"), root,
+            "DKH.CommerceNetworkService.Api/DKH.CommerceNetworkService.Api.csproj", "DKH.CommerceNetworkService.Api");
+}
+
+internal sealed record CompilerFile(string Path, string Sha256, long Bytes)
+{
+    internal static CompilerFile Read(string path)
+    {
+        try
+        {
+            return CompilerCommonPackageInputAdmission.Fingerprint(path);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Preserve the file reader's IOException contract for unavailable
+            // inputs, including deleted generated files. Verify still rejects
+            // a successfully read but changed fingerprint separately below.
+            throw new IOException("Compiler file could not be fingerprinted as an unchanged regular file.", exception);
+        }
+    }
+
+    internal void Verify()
+    {
+        if (Read(Path) != this)
+        {
+            throw new InvalidOperationException("Admitted compiler file changed: " + Path);
+        }
+    }
+}
+
+internal sealed record AssemblyFingerprint(string Name, Guid Mvid);
+internal sealed record CapturedReference(CompilerFile File, AssemblyFingerprint Assembly, string[] Aliases, bool EmbedInteropTypes, MetadataImageKind Kind = MetadataImageKind.Assembly);
+internal sealed record OwnerReference(CompilerFile Reference, AssemblyFingerprint ReferenceAssembly,
+    CompilerFile FullAssembly, AssemblyFingerprint FullAssemblyIdentity, CompilerFile Pdb, ImmutableArray<PdbSourceFingerprint> Documents, string ReferenceSurfaceSha256, string FullSurfaceSha256);
+internal sealed record PdbSourceFingerprint(string Path, string Sha256, long Bytes, bool Embedded);
+
+internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, string ApprovedRoleSourceEpoch,
+    ImmutableArray<CompilerFile> SourceFiles, ImmutableArray<OwnerReference> OwnerReferences,
+    string SourceSnapshotSha256, string BuildProvenance, string ResolvedSdkDirectory, ImmutableArray<CompilerFile> ExternalBuildInputs)
+{
+    public int SchemaVersion { get; init; } = 1;
+
+    internal string ReadSdkCliEntryPoint()
+    {
+        var path = Path.Combine(ResolvedSdkDirectory, "dotnet.dll");
+        RequireRegularPath(path, ResolvedSdkDirectory);
+        var admitted = ExternalBuildInputs.SingleOrDefault(file => file.Path == path)
+            ?? throw new InvalidOperationException("SDK CLI entrypoint is outside the admitted build closure.");
+        admitted.Verify();
+        return path;
+    }
+
+    internal static CompilerTargetAdmission FromCurrentBuild(CompilerOwnerTarget target)
+    {
+        VerifyIdentity(target);
+        var root = target.RepositoryRoot;
+        var projects = ProjectClosure(Path.Combine(root, target.ApiProjectRelativePath), root);
+        var sourceFiles = CollectSourceFiles(projects, root);
+        var verifiedSources = sourceFiles.ToDictionary(file => file.Path, StringComparer.Ordinal);
+        var references = projects.Skip(1).Select(project =>
+        {
+            var directory = Path.GetDirectoryName(project)!;
+            var name = Path.GetFileNameWithoutExtension(project);
+            var reference = Path.Combine(directory, "obj", "Release", "net10.0", "ref", name + ".dll");
+            var full = Path.Combine(directory, "bin", "Release", "net10.0", name + ".dll");
+            var pdb = Path.ChangeExtension(full, ".pdb");
+            foreach (var path in new[] { reference, full, pdb })
+            {
+                RequireRegularPath(path, root);
+            }
+
+            VerifyPdbIdentity(full, pdb);
+            var documents = ReadPdbDocuments(pdb, target, project, sourceFiles, verifiedSources);
+            var referenceIdentity = ReadAssembly(reference);
+            var fullIdentity = ReadAssembly(full);
+            if (referenceIdentity.Name != name || fullIdentity.Name != name || documents.IsEmpty)
+            {
+                throw new InvalidOperationException("Owner build identity/source closure is incomplete.");
+            }
+
+            var referenceSurface = ReadVisibleSurface(reference, target.ExpectedCompilationName);
+            var fullSurface = ReadVisibleSurface(full, target.ExpectedCompilationName);
+            if (referenceSurface != fullSurface)
+            {
+                var referenceLines = ReadVisibleSurfaceLines(reference, target.ExpectedCompilationName);
+                var fullLines = ReadVisibleSurfaceLines(full, target.ExpectedCompilationName);
+                throw new InvalidOperationException("Reference/full emitted assemblies expose different public/internal compile surfaces: " + name
+                    + "; ref-only: " + string.Join("; ", referenceLines.Except(fullLines, StringComparer.Ordinal).Take(3))
+                    + "; full-only: " + string.Join("; ", fullLines.Except(referenceLines, StringComparer.Ordinal).Take(3)));
+            }
+
+            return new OwnerReference(CompilerFile.Read(reference), referenceIdentity, CompilerFile.Read(full), fullIdentity,
+                CompilerFile.Read(pdb), documents, referenceSurface, fullSurface);
+        }).ToImmutableArray();
+        if (target.OwnerRepository == "DKH.CommerceNetworkService" && references.Length != 7)
+        {
+            throw new InvalidOperationException("Commerce requires its exact seven prebuilt owner references.");
+        }
+
+        var receipt = new CompilerTargetAdmission(target, target.OwnerSourceRevision, sourceFiles, references,
+            SnapshotDigest(sourceFiles), "Current Release ref/full identities and portable-PDB SHA256 source checksums; historical build command is not inferred.",
+            ResolveSdkDirectory(), CollectExternalBuildInputs(projects, ResolveSdkDirectory(), target, sourceFiles));
+        receipt.Verify(target);
+        return receipt;
+    }
+
+    internal void Verify(CompilerOwnerTarget target)
+    {
+        var (projects, currentSources) = VerifyUnchangedCaptureInputs(target);
+        var verifiedSources = currentSources.ToDictionary(file => file.Path, StringComparer.Ordinal);
+        foreach (var reference in OwnerReferences)
+        {
+            VerifyPdbIdentity(reference.FullAssembly.Path, reference.Pdb.Path);
+            if (ReadAssembly(reference.Reference.Path) != reference.ReferenceAssembly
+                || ReadAssembly(reference.FullAssembly.Path) != reference.FullAssemblyIdentity
+                || reference.ReferenceAssembly.Name != reference.FullAssemblyIdentity.Name
+                || reference.ReferenceSurfaceSha256 != reference.FullSurfaceSha256
+                || ReadVisibleSurface(reference.Reference.Path, target.ExpectedCompilationName) != reference.ReferenceSurfaceSha256
+                || ReadVisibleSurface(reference.FullAssembly.Path, target.ExpectedCompilationName) != reference.FullSurfaceSha256
+                || !ReadPdbDocuments(reference.Pdb.Path, target,
+                    projects.Single(project => Path.GetFileNameWithoutExtension(project) == reference.FullAssemblyIdentity.Name),
+                    SourceFiles, verifiedSources).SequenceEqual(reference.Documents))
+            {
+                throw new InvalidOperationException("Owner reference/PDB same-build closure changed.");
+            }
+        }
+    }
+
+    // A recheck of an already structurally verified immutable receipt, never
+    // an admission substitute. CreateProduction performs full Verify first and
+    // VerifyCapturedOwnerReferences performs it again after releasing the lock.
+    internal (string[] Projects, ImmutableArray<CompilerFile> CurrentSources) VerifyUnchangedCaptureInputs(CompilerOwnerTarget target)
+    {
+        VerifyIdentity(target);
+        if (SchemaVersion != 1 || Target != target || !IsEpoch(ApprovedRoleSourceEpoch)
+            || ApprovedRoleSourceEpoch != Target.OwnerSourceRevision || SourceFiles.IsDefaultOrEmpty || OwnerReferences.IsDefault
+            || (OwnerReferences.IsEmpty && target.OwnerRepository != "DKH.SearchWorker")
+            || SourceSnapshotSha256 != SnapshotDigest(SourceFiles) || ExternalBuildInputs.IsDefaultOrEmpty)
+        {
+            throw new InvalidOperationException("Missing or mismatched owner-bound admission receipt.");
+        }
+
+        if (ReadSourceEpoch(target.RepositoryRoot, target.OwnerRepository) != target.OwnerSourceRevision)
+        {
+            throw new InvalidOperationException("Current checkout epoch differs from the admitted owner.");
+        }
+
+        var project = Path.Combine(target.RepositoryRoot, target.ApiProjectRelativePath);
+        var projects = ProjectClosure(project, target.RepositoryRoot);
+        var expectedProjects = projects.Skip(1).Select(Path.GetFileNameWithoutExtension).ToArray();
+        var currentSources = CollectSourceFiles(projects, target.RepositoryRoot);
+        if (!currentSources.SequenceEqual(SourceFiles))
+        {
+            throw new InvalidOperationException("Current complete owner source closure differs from admission.");
+        }
+
+        if (!expectedProjects.Order(StringComparer.Ordinal).SequenceEqual(OwnerReferences.Select(reference => reference.ReferenceAssembly.Name).Order(StringComparer.Ordinal))
+            || SourceFiles.Select(file => file.Path).Distinct(StringComparer.Ordinal).Count() != SourceFiles.Length
+            || !SourceFiles.Any(file => file.Path == project)
+            || !SourceFiles.Any(file => file.Path == Path.Combine(target.RepositoryRoot, "global.json")))
+        {
+            throw new InvalidOperationException("Owner source/reference graph is incomplete or ambiguous.");
+        }
+
+        if (ResolveSdkDirectory() != ResolvedSdkDirectory
+            || !CollectExternalBuildInputs(projects, ResolvedSdkDirectory, target, SourceFiles).SequenceEqual(ExternalBuildInputs))
+        {
+            throw new InvalidOperationException("Resolved SDK/package compiler and imported build inputs changed.");
+        }
+
+        foreach (var reference in OwnerReferences)
+        {
+            foreach (var file in new[] { reference.Reference, reference.FullAssembly, reference.Pdb })
+            {
+                RequireRegularPath(file.Path, target.RepositoryRoot);
+                file.Verify();
+            }
+        }
+
+        return (projects, currentSources);
+    }
+
+    internal void VerifyCapturedOwnerReferences(CompilerOwnerTarget target, CapturedReference[] references)
+    {
+        Verify(target);
+        foreach (var captured in references)
+        {
+            if (!OwnerReferences.Any(owner => owner.Reference == captured.File)
+                && !ExternalBuildInputs.Contains(captured.File))
+            {
+                throw new InvalidOperationException("Actual Csc reference is outside the admitted SDK/package closure.");
+            }
+        }
+
+        foreach (var owner in OwnerReferences)
+        {
+            var matching = references.Where(reference => reference.Assembly.Name == owner.ReferenceAssembly.Name).ToArray();
+            if (matching.Length != 1 || matching[0].File != owner.Reference || matching[0].Assembly != owner.ReferenceAssembly
+                || matching[0].Kind != MetadataImageKind.Assembly || matching[0].EmbedInteropTypes || matching[0].Aliases.Length != 0 && !matching[0].Aliases.SequenceEqual(GlobalAliases))
+            {
+                throw new InvalidOperationException("Actual Csc owner reference/alias graph differs from admission.");
+            }
+        }
+    }
+
+    internal byte[] ReadCapturedInput(string path)
+    {
+        if (path.EndsWith(".resx", StringComparison.Ordinal))
+        {
+            var expectedResource = SourceFiles.SingleOrDefault(file => file.Path == path)
+                ?? throw new InvalidOperationException("Owner resource is not part of the admitted capture.");
+            var bytes = ReadOwnerResource(path, Target.RepositoryRoot);
+            var actual = new CompilerFile(path, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength);
+            if (actual != expectedResource)
+            {
+                throw new InvalidOperationException("Admitted owner resource changed during capture.");
+            }
+
+            return bytes;
+        }
+
+        if (!CompilerCommonPackageInputAdmission.IsPackageInput(path))
+        {
+            return File.ReadAllBytes(path);
+        }
+
+        var expected = ExternalBuildInputs.SingleOrDefault(file => file.Path == path)
+            ?? throw new InvalidOperationException("Common compiler input is not part of the admitted capture.");
+        return CompilerCommonPackageInputAdmission.ReadCaptured(expected);
+    }
+
+    internal CompilerFile FingerprintCapturedInput(string path)
+    {
+        if (!path.EndsWith(".resx", StringComparison.Ordinal) && !CompilerCommonPackageInputAdmission.IsPackageInput(path))
+        {
+            return CompilerFile.Read(path);
+        }
+
+        var bytes = ReadCapturedInput(path);
+        return new(path, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength);
+    }
+
+    internal void VerifyCapturedInput(CompilerFile file)
+    {
+        if (file.Path.EndsWith(".resx", StringComparison.Ordinal))
+        {
+            var bytes = ReadCapturedInput(file.Path);
+            if (new CompilerFile(file.Path, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength) != file)
+            {
+                throw new InvalidOperationException("Captured owner resource fingerprint changed.");
+            }
+        }
+        else if (CompilerCommonPackageInputAdmission.IsPackageInput(file.Path))
+        {
+            if (!ExternalBuildInputs.Contains(file))
+            {
+                throw new InvalidOperationException("Common compiler input is not part of the admitted capture.");
+            }
+
+            _ = CompilerCommonPackageInputAdmission.ReadCaptured(file);
+        }
+        else
+        {
+            file.Verify();
+        }
+    }
+
+    internal static void VerifyIdentity(CompilerOwnerTarget target)
+    {
+        var expected = target.OwnerRepository switch
+        {
+            "DKH.CommerceNetworkService" => "DKH.CommerceNetworkService.Api",
+            "DKH.ProductCatalogService" => "DKH.ProductCatalogService.Api",
+            "DKH.InventoryService" => "DKH.InventoryService.Api",
+            "DKH.CartService" => "DKH.CartService.Api",
+            "DKH.ReferenceService" => "DKH.ReferenceService.Api",
+            "DKH.CustomerService" => "DKH.CustomerService.Api",
+            "DKH.CounterpartyService" => "DKH.CounterpartyService.Api",
+            "DKH.SearchWorker" => "DKH.SearchWorker",
+            _ => throw new InvalidOperationException("Owner is not part of the finite accepted target contract."),
+        };
+        if (!IsEpoch(target.OwnerSourceRevision) || !Path.IsPathFullyQualified(target.RepositoryRoot)
+            || target.ExpectedCompilationName != expected
+            || target.ApiProjectRelativePath != expected + "/" + expected + ".csproj")
+        {
+            throw new InvalidOperationException("Owner/project/assembly/revision admission failed.");
+        }
+
+        RequireRegularPath(target.RepositoryRoot, target.RepositoryRoot);
+        RequireRegularPath(Path.Combine(target.RepositoryRoot, target.ApiProjectRelativePath), target.RepositoryRoot);
+        RequireRegularPath(Path.Combine(target.RepositoryRoot, "global.json"), target.RepositoryRoot);
+        if (!File.Exists(Path.Combine(target.RepositoryRoot, target.ApiProjectRelativePath)) || !File.Exists(Path.Combine(target.RepositoryRoot, "global.json")))
+        {
+            throw new InvalidOperationException("Admitted project/global input is missing.");
+        }
+    }
+
+    internal static void RequireRegularPath(string path, string root)
+    {
+        var full = Path.GetFullPath(path);
+        var owner = Path.GetFullPath(root);
+        if (full != owner && !full.StartsWith(owner + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Compiler path escaped its physical owner.");
+        }
+
+        for (var current = new FileInfo(full) as FileSystemInfo; current is not null; current = current is DirectoryInfo directory ? directory.Parent : ((FileInfo)current).Directory)
+        {
+            if (current.LinkTarget is not null || current.Exists && (current.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidOperationException("Compiler owner paths cannot contain symlink/reparse components.");
+            }
+        }
+    }
+
+    internal static AssemblyFingerprint ReadAssembly(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var pe = new PEReader(stream);
+        var metadata = pe.GetMetadataReader();
+        return new(metadata.GetString(metadata.GetAssemblyDefinition().Name), metadata.GetGuid(metadata.GetModuleDefinition().Mvid));
+    }
+
+    private static readonly SymbolDisplayFormat SurfaceFormat = new(
+        typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters | SymbolDisplayGenericsOptions.IncludeTypeConstraints | SymbolDisplayGenericsOptions.IncludeVariance,
+        memberOptions: SymbolDisplayMemberOptions.IncludeAccessibility | SymbolDisplayMemberOptions.IncludeContainingType
+                       | SymbolDisplayMemberOptions.IncludeType | SymbolDisplayMemberOptions.IncludeModifiers | SymbolDisplayMemberOptions.IncludeParameters
+                       | SymbolDisplayMemberOptions.IncludeConstantValue | SymbolDisplayMemberOptions.IncludeExplicitInterface,
+        parameterOptions: SymbolDisplayParameterOptions.IncludeType | SymbolDisplayParameterOptions.IncludeParamsRefOut
+                          | SymbolDisplayParameterOptions.IncludeDefaultValue,
+        miscellaneousOptions: SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
+    private static string ReadVisibleSurface(string path, string consumerAssembly)
+        => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(ReadVisibleSurfaceLines(path, consumerAssembly))));
+
+    private static string[] ReadVisibleSurfaceLines(string path, string consumerAssembly)
+    {
+        var reference = MetadataReference.CreateFromFile(path);
+        var compilation = CSharpCompilation.Create(consumerAssembly, references: [reference],
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, metadataImportOptions: MetadataImportOptions.All));
+        var assembly = compilation.GetAssemblyOrModuleSymbol(reference) as IAssemblySymbol
+            ?? throw new InvalidOperationException("Emitted owner assembly symbols could not be read.");
+        var surface = new List<string>();
+        var internalsVisible = assembly.GivesAccessTo(compilation.Assembly);
+        bool Visible(ISymbol symbol) => symbol.DeclaredAccessibility != Accessibility.Private
+            && (symbol.DeclaredAccessibility is not (Accessibility.Internal or Accessibility.ProtectedAndInternal) || internalsVisible);
+        void VisitNamespace(INamespaceSymbol symbol)
+        {
+            foreach (var child in symbol.GetNamespaceMembers())
+            {
+                VisitNamespace(child);
+            }
+
+            foreach (var type in symbol.GetTypeMembers())
+            {
+                VisitType(type);
+            }
+        }
+
+        void VisitType(INamedTypeSymbol type)
+        {
+            if (!Visible(type) || !SyntaxFacts.IsValidIdentifier(type.Name))
+            {
+                return;
+            }
+
+            surface.Add(type.ToDisplayString(SurfaceFormat) + "|kind=" + type.TypeKind + "|base="
+                + type.BaseType?.ToDisplayString(SurfaceFormat) + "|interfaces="
+                + string.Join(';', type.Interfaces.Select(item => item.ToDisplayString(SurfaceFormat)).Order(StringComparer.Ordinal)));
+            foreach (var member in type.GetMembers().Where(member => Visible(member) && member is not INamedTypeSymbol))
+            {
+                surface.Add(member.Kind + "|" + member.ToDisplayString(SurfaceFormat));
+            }
+
+            foreach (var child in type.GetTypeMembers())
+            {
+                VisitType(child);
+            }
+        }
+
+        VisitNamespace(assembly.GlobalNamespace);
+        return [.. surface.Order(StringComparer.Ordinal)];
+    }
+
+    internal static string ReadSourceEpoch(string root, string? expectedOwner = null)
+    {
+        var git = Path.Combine(root, ".git");
+        string directory;
+        if (File.Exists(git))
+        {
+            var text = File.ReadAllText(git).Trim();
+            if (!text.StartsWith("gitdir: ", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Invalid worktree identity metadata.");
+            }
+
+            directory = Path.GetFullPath(text[8..], root);
+        }
+        else
+        {
+            directory = git;
+        }
+
+        RequireRegularPath(directory, directory);
+        var common = File.Exists(Path.Combine(directory, "commondir"))
+            ? Path.GetFullPath(File.ReadAllText(Path.Combine(directory, "commondir")).Trim(), directory) : directory;
+        RequireRegularPath(common, common);
+        if (expectedOwner is not null)
+        {
+            var section = "";
+            var originMatches = false;
+            foreach (var line in File.ReadLines(Path.Combine(common, "config")))
+            {
+                var value = line.Trim();
+                if (value.StartsWith('['))
+                {
+                    section = value;
+                }
+                else if (section == "[remote \"origin\"]" && value.StartsWith("url = ", StringComparison.Ordinal))
+                {
+                    originMatches = IsCanonicalOwnerOrigin(value[6..], expectedOwner);
+                }
+            }
+
+            if (!originMatches)
+            {
+                throw new InvalidOperationException("Checkout origin is not the admitted canonical owner.");
+            }
+        }
+
+        var head = File.ReadAllText(Path.Combine(directory, "HEAD")).Trim();
+        if (head.StartsWith("ref: ", StringComparison.Ordinal))
+        {
+            var reference = head[5..];
+            if (reference.Contains("..", StringComparison.Ordinal) || !reference.StartsWith("refs/heads/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Invalid regular checkout reference.");
+            }
+
+            var loose = Path.Combine(common, reference);
+            head = File.Exists(loose) ? File.ReadAllText(loose).Trim()
+                : File.ReadLines(Path.Combine(common, "packed-refs")).Where(line => !line.StartsWith('#') && !line.StartsWith('^'))
+                    .Select(line => line.Split(' ')).Single(parts => parts.Length == 2 && parts[1] == reference)[0];
+        }
+
+        return IsEpoch(head) ? head : throw new InvalidOperationException("Source epoch is not an exact commit.");
+    }
+
+    internal static bool IsCanonicalOwnerOrigin(string remote, string expectedOwner)
+    {
+        // GitLab's advertised SSH endpoint moved; its canonical HTTP/project identity
+        // remains xnata.com. Admit only the exact verified SSH user/host and owner path.
+        var normalized = remote.StartsWith("git@gitlab.xnata.com:", StringComparison.Ordinal)
+            ? "https://gitlab.xnata.com/" + remote["git@gitlab.xnata.com:".Length..]
+            : remote.StartsWith("git@gitlab.thetea.app:", StringComparison.Ordinal)
+                ? "ssh://git@gitlab.thetea.app/" + remote["git@gitlab.thetea.app:".Length..] : remote;
+        var authorityStart = normalized.IndexOf("://", StringComparison.Ordinal);
+        var pathStart = authorityStart >= 0 ? normalized.IndexOf('/', authorityStart + 3) : -1;
+        var authority = pathStart >= 0 ? normalized[(authorityStart + 3)..pathStart] : string.Empty;
+        var hostAndPort = authority[(authority.LastIndexOf('@') + 1)..];
+        var expectedPath = (expectedOwner == "DKH.SearchWorker" ? "/gzdkh/workers/" : "/gzdkh/services/") + expectedOwner;
+        return Uri.TryCreate(normalized, UriKind.Absolute, out var uri)
+            && (uri.Host == "gitlab.xnata.com"
+                || (uri.Host == "gitlab.thetea.app" && uri.Scheme == "ssh" && uri.UserInfo == "git" && uri.IsDefaultPort)
+                || (uri.Scheme == Uri.UriSchemeHttp && uri.Host == "172.17.0.1" && uri.Port == 80
+                    && hostAndPort is "172.17.0.1" or "172.17.0.1:80"))
+            && uri.Query.Length == 0 && uri.Fragment.Length == 0
+            && pathStart >= 0 && normalized[pathStart..].TrimEnd('/') == uri.AbsolutePath.TrimEnd('/')
+            && uri.AbsolutePath.TrimEnd('/') is var remotePath
+            && (remotePath == expectedPath + ".git" || remotePath == expectedPath);
+    }
+
+    private static string ResolveSdkDirectory()
+    {
+        var runtime = new DirectoryInfo(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory());
+        var dotnetRoot = runtime.Parent?.Parent?.Parent?.FullName
+            ?? throw new InvalidOperationException("Current dotnet runtime root is unresolved.");
+        var loadedRoslyn = CompilerFile.Read(typeof(CSharpCompilation).Assembly.Location);
+        var candidates = Directory.EnumerateDirectories(Path.Combine(dotnetRoot, "sdk"))
+            .Where(directory => File.Exists(Path.Combine(directory, "Roslyn", "bincore", "Microsoft.CodeAnalysis.CSharp.dll")))
+            .Where(directory => CompilerFile.Read(Path.Combine(directory, "Roslyn", "bincore", "Microsoft.CodeAnalysis.CSharp.dll")).Sha256 == loadedRoslyn.Sha256)
+            .ToArray();
+        return candidates.Length == 1 ? candidates[0]
+            : throw new InvalidOperationException("Loaded Roslyn does not identify one installed SDK closure.");
+    }
+
+    private static ImmutableArray<CompilerFile> CollectExternalBuildInputs(string[] projects, string sdk,
+        CompilerOwnerTarget target, ImmutableArray<CompilerFile> sourceFiles)
+    {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        var commonInputs = new Dictionary<string, CompilerFile>(StringComparer.Ordinal);
+        for (var ancestor = new DirectoryInfo(Path.GetDirectoryName(projects[0])!); ancestor is not null; ancestor = ancestor.Parent)
+        {
+            var config = Path.Combine(ancestor.FullName, ".editorconfig");
+            if (File.Exists(config))
+            {
+                paths.Add(config);
+            }
+        }
+
+        foreach (var path in Directory.EnumerateFiles(sdk, "*", SearchOption.AllDirectories)
+                     .Where(path => path.EndsWith(".props", StringComparison.Ordinal) || path.EndsWith(".targets", StringComparison.Ordinal)
+                         || path.EndsWith(".dll", StringComparison.Ordinal) || path.EndsWith(".globalconfig", StringComparison.Ordinal)
+                         || path.EndsWith(".editorconfig", StringComparison.Ordinal) || path.EndsWith(".json", StringComparison.Ordinal)))
+        {
+            paths.Add(path);
+        }
+
+        var packs = Path.Combine(Directory.GetParent(sdk)!.Parent!.FullName, "packs");
+        foreach (var pack in Directory.EnumerateDirectories(packs).Where(path => Path.GetFileName(path).EndsWith(".Ref", StringComparison.Ordinal)))
+        {
+            foreach (var version in Directory.EnumerateDirectories(pack).Where(path => Path.GetFileName(path).StartsWith("10.", StringComparison.Ordinal)))
+            {
+                foreach (var path in Directory.EnumerateFiles(version, "*.dll", SearchOption.AllDirectories))
+                {
+                    paths.Add(path);
+                }
+            }
+        }
+
+        foreach (var project in projects)
+        {
+            foreach (var input in CompilerCommonPackageInputAdmission.ReadFiles(target, project, sourceFiles))
+            {
+                paths.Add(input.Path);
+                if (commonInputs.TryGetValue(input.Path, out var prior) && prior != input)
+                {
+                    throw new InvalidOperationException("Common compiler package changed between owner projects.");
+                }
+
+                commonInputs[input.Path] = input;
+            }
+
+            using var assets = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(project)!, "obj", "project.assets.json")));
+            var folders = assets.RootElement.GetProperty("packageFolders").EnumerateObject().Select(item => item.Name).ToArray();
+            foreach (var library in assets.RootElement.GetProperty("libraries").EnumerateObject()
+                         .Where(item => item.Value.GetProperty("type").GetString() == "package"))
+            {
+                var relative = library.Value.GetProperty("path").GetString()!;
+                var roots = folders.Select(folder => Path.Combine(folder, relative)).Where(Directory.Exists).ToArray();
+                if (roots.Length != 1)
+                {
+                    throw new InvalidOperationException("Restored package physical root is missing or ambiguous.");
+                }
+
+                foreach (var entry in library.Value.GetProperty("files").EnumerateArray().Select(item => item.GetString()!))
+                {
+                    if (entry.EndsWith(".props", StringComparison.Ordinal) || entry.EndsWith(".targets", StringComparison.Ordinal)
+                        || entry.EndsWith(".dll", StringComparison.Ordinal) || entry.EndsWith(".globalconfig", StringComparison.Ordinal)
+                        || entry.EndsWith(".editorconfig", StringComparison.Ordinal) || entry.EndsWith(".json", StringComparison.Ordinal))
+                    {
+                        paths.Add(Path.GetFullPath(entry, roots[0]));
+                    }
+                }
+            }
+        }
+
+        return [.. paths.Order(StringComparer.Ordinal).Select(path => commonInputs.TryGetValue(path, out var input) ? input : CompilerFile.Read(path))];
+    }
+
+    private static readonly string[] RootBuildFiles = ["global.json", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "project.props", "project.targets", "nuget.config", ".editorconfig"];
+    private static readonly string[] GlobalAliases = ["global"];
+
+    internal static ImmutableArray<CompilerFile> CollectSourceFiles(string[] projects, string root)
+    {
+        var roleAndBuildFiles = TargetRoleFiles(root)
+            .Concat(RootBuildFiles.Select(path => Path.Combine(root, path)).Where(File.Exists))
+            .Concat(projects.SelectMany(project => new[] { "project.assets.json", Path.GetFileName(project) + ".nuget.g.props", Path.GetFileName(project) + ".nuget.g.targets" }
+                .Select(name => Path.Combine(Path.GetDirectoryName(project)!, "obj", name))).Where(File.Exists))
+            .Select(path =>
+            {
+                RequireRegularPath(path, root);
+                return CompilerFile.Read(path);
+            });
+        return [.. projects.SelectMany(project => EnumerateOwnerSourceFiles(Path.GetDirectoryName(project)!, root))
+            .Concat(roleAndBuildFiles).DistinctBy(file => file.Path, StringComparer.Ordinal)
+            .OrderBy(file => file.Path, StringComparer.Ordinal)];
+    }
+
+    private static bool IsEpoch(string value) => value.Length == 40 && value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+    private static IEnumerable<string> TargetRoleFiles(string root)
+    {
+        var commerceRoles = Path.Combine(root, "tests", "DKH.CommerceNetworkService.IntegrationTests", "Architecture");
+        if (Directory.Exists(commerceRoles))
+        {
+            foreach (var name in new[] { "SemanticCompilationFixture.cs", "ProductionBoundaryKernel.cs", "ProductionTransportBoundaryTests.cs" })
+            {
+                yield return Path.Combine(commerceRoles, name);
+            }
+        }
+    }
+
+    private static IEnumerable<CompilerFile> EnumerateOwnerSourceFiles(string directory, string root)
+    {
+        RequireRegularPath(directory, root);
+        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            RequireRegularPath(file, root);
+            if (file.EndsWith(".resx", StringComparison.Ordinal))
+            {
+                var bytes = ReadOwnerResource(file, root);
+                yield return new CompilerFile(file, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength);
+            }
+            else if (file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".csproj", StringComparison.Ordinal)
+                || file.EndsWith(".proto", StringComparison.Ordinal))
+            {
+                yield return CompilerFile.Read(file);
+            }
+        }
+
+        foreach (var child in Directory.EnumerateDirectories(directory))
+        {
+            if (Path.GetFileName(child) is "obj" or "bin" or ".git")
+            {
+                continue;
+            }
+
+            foreach (var file in EnumerateOwnerSourceFiles(child, root))
+            {
+                yield return file;
+            }
+        }
+    }
+    private static byte[] ReadOwnerResource(string path, string root)
+    {
+        RequireRegularPath(path, root);
+        return CompilerCommonPackageInputAdmission.Read(path, root, 16 * 1024 * 1024);
+    }
+
+    private static string SnapshotDigest(IEnumerable<CompilerFile> files)
+        => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(files)));
+
+    private static string[] ProjectClosure(string project, string root)
+    {
+        var projects = new List<string>();
+        void Visit(string current)
+        {
+            RequireRegularPath(current, root);
+            if (projects.Contains(current, StringComparer.Ordinal))
+            {
+                return;
+            }
+
+            projects.Add(current);
+            foreach (var reference in XDocument.Load(current).Descendants("ProjectReference"))
+            {
+                var include = reference.Attribute("Include")?.Value ?? throw new InvalidOperationException("Project reference identity is missing.");
+                Visit(Path.GetFullPath(include.Replace('\\', Path.DirectorySeparatorChar), Path.GetDirectoryName(current)!));
+            }
+        }
+
+        Visit(project);
+        return [.. projects];
+    }
+
+    private static void VerifyPdbIdentity(string assemblyPath, string pdbPath)
+    {
+        using var stream = File.OpenRead(assemblyPath);
+        using var pe = new PEReader(stream);
+        var entries = pe.ReadDebugDirectory().Where(entry => entry.Type == DebugDirectoryEntryType.CodeView).ToArray();
+        using var pdbStream = File.OpenRead(pdbPath);
+        using var provider = MetadataReaderProvider.FromPortablePdbStream(pdbStream);
+        var header = provider.GetMetadataReader().DebugMetadataHeader
+            ?? throw new InvalidOperationException("Portable PDB debug identity missing.");
+        var id = new BlobContentId(header.Id);
+        if (entries.Length != 1 || pe.ReadCodeViewDebugDirectoryData(entries[0]).Guid != id.Guid || entries[0].Stamp != id.Stamp)
+        {
+            throw new InvalidOperationException("Full assembly and portable PDB are not the same emitted build.");
+        }
+    }
+
+    private static ImmutableArray<PdbSourceFingerprint> ReadPdbDocuments(string path, CompilerOwnerTarget target,
+        string project, ImmutableArray<CompilerFile> sourceFiles, Dictionary<string, CompilerFile> verifiedSources)
+    {
+        using var stream = File.OpenRead(path);
+        using var provider = MetadataReaderProvider.FromPortablePdbStream(stream);
+        var reader = provider.GetMetadataReader();
+        var documents = new List<PdbSourceFingerprint>();
+        foreach (var handle in reader.Documents)
+        {
+            var document = reader.GetDocument(handle);
+            var name = reader.GetString(document.Name);
+            var expectedHash = reader.GetBlobBytes(document.Hash);
+            if (reader.GetGuid(document.HashAlgorithm) != new Guid("8829d00f-11b8-4213-878b-770e8597ac16"))
+            {
+                throw new InvalidOperationException("Portable PDB source checksum algorithm is not SHA256.");
+            }
+
+            var common = CompilerCommonPackageInputAdmission.ReadDocument(target, project, sourceFiles, name, expectedHash);
+            if (common is not null)
+            {
+                documents.Add(new(name, common.Sha256, common.Bytes, false));
+                continue;
+            }
+
+            // Owner documents in the just-read closure already have a validated path and
+            // current fingerprint. Generated documents still need their own path and bytes.
+            if (!verifiedSources.TryGetValue(name, out var fingerprint))
+            {
+                RequireRegularPath(name, target.RepositoryRoot);
+                fingerprint = File.Exists(name) ? CompilerFile.Read(name) : null;
+            }
+
+            if (fingerprint is not null)
+            {
+                if (!expectedHash.SequenceEqual(Convert.FromHexString(fingerprint.Sha256)))
+                {
+                    throw new InvalidOperationException("Portable PDB does not match current owner source.");
+                }
+
+                documents.Add(new(name, fingerprint.Sha256, fingerprint.Bytes, false));
+            }
+            else
+            {
+                var embedded = reader.GetCustomDebugInformation(handle).Select(reader.GetCustomDebugInformation)
+                    .Where(info => reader.GetGuid(info.Kind) == new Guid("0e8a571b-6926-466e-b4ad-8ab04611f5fe")).ToArray();
+                if (embedded.Length != 1 || !name.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("Missing PDB source is not an embedded generated document.");
+                }
+
+                var value = reader.GetBlobBytes(embedded[0].Value);
+                if (value.Length < sizeof(int))
+                {
+                    throw new InvalidOperationException("Embedded PDB source header is incomplete.");
+                }
+
+                var size = BinaryPrimitives.ReadInt32LittleEndian(value);
+                byte[] bytes;
+                if (size == 0)
+                {
+                    bytes = value[sizeof(int)..];
+                }
+                else
+                {
+                    if (size is < 0 or > (16 * 1024 * 1024))
+                    {
+                        throw new InvalidOperationException("Embedded generated source exceeds bounded capture capacity.");
+                    }
+
+                    using var compressed = new MemoryStream(value, sizeof(int), value.Length - sizeof(int));
+                    using var deflate = new DeflateStream(compressed, CompressionMode.Decompress);
+                    bytes = new byte[size];
+                    deflate.ReadExactly(bytes);
+                    if (deflate.ReadByte() != -1)
+                    {
+                        throw new InvalidOperationException("Embedded generated source size is inconsistent.");
+                    }
+                }
+
+                var actualHash = SHA256.HashData(bytes);
+                if (!actualHash.SequenceEqual(expectedHash))
+                {
+                    throw new InvalidOperationException("Embedded generated source checksum differs from its PDB document.");
+                }
+
+                documents.Add(new(name, Convert.ToHexStringLower(actualHash), bytes.LongLength, true));
+            }
+        }
+
+        return [.. documents.OrderBy(file => file.Path, StringComparer.Ordinal)];
+    }
+}
+
+internal enum CompilerDiagnosticPurpose { Capture, CopiedBuild, LockTimeout, CapturePropertyReadback }
+internal enum CompilerDiagnosticPhase { Unknown, AdmissionRecheck, CompilerExecution, InputMaterialization }
+internal sealed record CompilerRunDiagnostic(Guid Id, CompilerDiagnosticPurpose Purpose, string OwnerRevision,
+    bool ExecutionCompletedWithinBudget, bool Exited, int? ExitCode, long ElapsedMilliseconds,
+    int? OutputBytes, string? OutputSha256, int? ErrorBytes, string? ErrorSha256,
+    int ErrorMarkers, int WarningMarkers, int RestoreMarkers, int ProjectOutputMarkers)
+{
+    public int SchemaVersion { get; } = 1;
+    public int ExecutionBudgetMilliseconds => SemanticCompilationFixture.CompilerExecutionBudget(Purpose);
+    public int TerminationBudgetMilliseconds { get; } = 10_000;
+    public int DrainBudgetMilliseconds { get; } = 10_000;
+    public bool OwnedSharedCompilationDisabled { get; } = true;
+    public bool? SharedCompilationPropertyValue { get; init; }
+    public bool KnownOwnHolder { get; init; }
+    public CompilerDiagnosticPhase OwnHolderPhase { get; init; }
+    public long OwnHolderPhaseElapsedMilliseconds { get; init; }
+}
