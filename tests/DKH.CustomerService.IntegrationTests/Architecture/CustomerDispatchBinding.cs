@@ -225,11 +225,11 @@ internal static partial class CustomerDispatchBinding
                 }
 
                 if (rpc.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.Services.CustomerAccountGrpcService"
-                    && Walk(argument.Value).OfType<IObjectCreationOperation>().SelectMany(creation => creation.Arguments)
-                        .Any(input => input.Parameter?.Type.ToDisplayString() is
-                                "DKH.CustomerService.Application.CustomerAccounts.CustomerAccountIdentity"
-                                or "DKH.CustomerService.Application.CustomerAccounts.VerifiedCustomerAccountIdentity"
-                            && !FromCaller(input.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))))
+                    && new[] { argument }.Concat(Walk(argument.Value).OfType<IObjectCreationOperation>()
+                        .SelectMany(creation => creation.Arguments)).Any(input => input.Parameter?.Type.ToDisplayString() is
+                            "DKH.CustomerService.Application.CustomerAccounts.CustomerAccountIdentity"
+                            or "DKH.CustomerService.Application.CustomerAccounts.VerifiedCustomerAccountIdentity"
+                        && !ExactAccountActor(input.Value, rpc, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))))
                 {
                     throw new InvalidOperationException("Dispatch replaced the authenticated Customer account identity: " + rpc);
                 }
@@ -299,6 +299,18 @@ internal static partial class CustomerDispatchBinding
 
     private static bool ExactVerificationReply(IInvocationOperation dispatch, IOperation[] operations)
     {
+        bool IsAliasAssignment(ILocalReferenceOperation reference)
+        {
+            IOperation use = reference;
+            while (use.Parent is IConversionOperation)
+            {
+                use = use.Parent;
+            }
+
+            return use.Parent is IReturnOperation or IAwaitOperation or IVariableInitializerOperation
+                or ISimpleAssignmentOperation { Target: ILocalReferenceOperation };
+        }
+
         bool IsExact(IOperation value, HashSet<ISymbol> visited)
         {
             value = Unwrap(value);
@@ -310,12 +322,33 @@ internal static partial class CustomerDispatchBinding
             return ReferenceEquals(value, dispatch)
                 || value is ILocalReferenceOperation local && visited.Add(local.Local)
                     && LocalValues(local.Local, operations, out var written, out var escapes)
-                    && escapes.Length == 0 && written.Length == 1 && IsExact(written[0], visited);
+                    && escapes.Length == 0 && written.Length == 1 && IsExact(written[0], visited)
+                    && operations.OfType<ILocalReferenceOperation>()
+                        .Where(reference => SymbolEqualityComparer.Default.Equals(reference.Local, local.Local))
+                        .All(IsAliasAssignment);
         }
 
         var returns = ValueWalk(operations[0]).OfType<IReturnOperation>().ToArray();
         return returns.Length != 0 && returns.All(result => result.ReturnedValue is not null
             && IsExact(result.ReturnedValue, new HashSet<ISymbol>(SymbolEqualityComparer.Default)));
+    }
+
+    private static bool ExactAccountActor(IOperation value, IMethodSymbol rpc, IParameterSymbol context,
+        IOperation[] operations, HashSet<ISymbol> visited)
+    {
+        value = Unwrap(value);
+        if (value is IInvocationOperation { Arguments.Length: 1 } resolver
+            && resolver.TargetMethod.Name is "ResolveIdentity" or "ResolveVerifiedIdentity"
+            && SymbolEqualityComparer.Default.Equals(resolver.TargetMethod.ContainingType, rpc.ContainingType))
+        {
+            return IsCallerContext(resolver.Arguments[0].Value, context, operations,
+                new HashSet<ISymbol>(SymbolEqualityComparer.Default)) && FromCaller(resolver, context, operations, visited);
+        }
+
+        return value is ILocalReferenceOperation local && visited.Add(local.Local)
+            && LocalValues(local.Local, operations, out var written, out var escapes)
+            && escapes.Length == 0 && written.Length == 1
+            && ExactAccountActor(written[0], rpc, context, operations, visited);
     }
 
     private static bool CallerToken(IOperation value, IParameterSymbol context, IOperation[] operations, HashSet<ISymbol> visited)
@@ -646,8 +679,21 @@ internal static partial class CustomerDispatchBinding
                 return SuppliesReply(coalesce.Value, includeCalls) && SuppliesReply(coalesce.WhenNull, includeCalls);
             }
 
+            if (value is IInvocationOperation call)
+            {
+                if (includeCalls && admittedReplies.Contains(call))
+                {
+                    return true;
+                }
+
+                if (call.TargetMethod.ContainingAssembly.Identity.Name == "DKH.CustomerService.Api")
+                {
+                    return MapperReturnsInput(call, input => SuppliesReply(input, includeCalls),
+                        new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                }
+            }
+
             return value is ILocalReferenceOperation local && tainted.Contains(local.Local)
-                || includeCalls && value is IInvocationOperation call && admittedReplies.Contains(call)
                 || value.ChildOperations.Any(child => SuppliesReply(child, includeCalls));
         }
 
@@ -761,6 +807,53 @@ internal static partial class CustomerDispatchBinding
         return authorizationResource is not null
             ? DerivedResult(authorizationResource.Value)
             : returns.Length != 0 && returns.All(operation => DerivedResult(operation.ReturnedValue!));
+    }
+
+    private static bool MapperReturnsInput(IInvocationOperation call, Func<IOperation, bool> supplies,
+        HashSet<ISymbol> visiting)
+    {
+        var declaration = call.TargetMethod.OriginalDefinition;
+        if (!visiting.Add(declaration) || declaration.DeclaringSyntaxReferences is not [var source]
+            || call.SemanticModel?.Compilation is not { } compilation)
+        {
+            return false;
+        }
+
+        var inputs = call.Arguments.Where(argument => supplies(argument.Value))
+            .Select(argument => argument.Parameter!.OriginalDefinition).ToHashSet(SymbolEqualityComparer.Default);
+        var body = compilation.GetSemanticModel(source.SyntaxTree).GetOperation(source.GetSyntax());
+        if (inputs.Count == 0 || body is null)
+        {
+            return false;
+        }
+
+        IOperation[] operations = [.. ValueWalk(body)];
+        bool Maps(IOperation value, HashSet<ISymbol> values)
+        {
+            value = Unwrap(value);
+            return value switch
+            {
+                IParameterReferenceOperation parameter => inputs.Contains(parameter.Parameter.OriginalDefinition),
+                ILocalReferenceOperation local => values.Add(local.Local)
+                    && LocalValues(local.Local, operations, out var written, out var escapes) && escapes.Length == 0
+                    && (written.Length != 0 && written.All(item => Maps(item, new HashSet<ISymbol>(values, SymbolEqualityComparer.Default)))
+                        || written is [IObjectCreationOperation] && operations.OfType<ISimpleAssignmentOperation>()
+                            .Any(assignment => assignment.Target is IPropertyReferenceOperation { Instance: ILocalReferenceOperation owner }
+                                && SymbolEqualityComparer.Default.Equals(owner.Local, local.Local)
+                                && Maps(assignment.Value, new HashSet<ISymbol>(values, SymbolEqualityComparer.Default)))),
+                IConditionalOperation conditional => conditional.WhenFalse is not null
+                    && Maps(conditional.WhenTrue, new HashSet<ISymbol>(values, SymbolEqualityComparer.Default))
+                    && Maps(conditional.WhenFalse, new HashSet<ISymbol>(values, SymbolEqualityComparer.Default)),
+                IInvocationOperation nested when nested.TargetMethod.ContainingAssembly.Identity.Name == "DKH.CustomerService.Api"
+                    => MapperReturnsInput(nested, input => Maps(input, new HashSet<ISymbol>(values, SymbolEqualityComparer.Default)),
+                        new HashSet<ISymbol>(visiting, SymbolEqualityComparer.Default)),
+                _ => value.ChildOperations.Any(child => Maps(child, new HashSet<ISymbol>(values, SymbolEqualityComparer.Default))),
+            };
+        }
+
+        var returns = operations.OfType<IReturnOperation>().ToArray();
+        return returns.Length != 0 && returns.All(result => result.ReturnedValue is not null
+            && Maps(result.ReturnedValue, new HashSet<ISymbol>(SymbolEqualityComparer.Default)));
     }
 
     private static IEnumerable<IOperation> ValueWalk(IOperation root)

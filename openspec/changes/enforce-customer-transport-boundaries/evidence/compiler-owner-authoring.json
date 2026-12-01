@@ -1,11 +1,11 @@
 {
   "scope": "Focused Customer authoring verification before exact-source full qualification",
-  "base_commit": "1b20d19ebcefed451f967b1307fc9f4f94c30174",
-  "architecture_binary_diff_sha256": "8ab717ba37094b0231381ffa8ef31617a8d69ee2d63abdee6bcdf692bdd5ab04",
+  "base_commit": "eb5c76d78fc883270f590f263a5a3169ce58f265",
+  "architecture_binary_diff_sha256": "72104e52796c5d2d3f163ea81062b16f30c1210cca879f4d4a486f921dfc3119",
   "publisher_manifest_sha256": "d06b84dae35eaf7aac0076f4543ad25cc2ea7f9cf2238cb7ce9e0d7941588658",
   "sdk": "10.0.404",
   "command": "dotnet test tests/DKH.CustomerService.IntegrationTests/DKH.CustomerService.IntegrationTests.csproj -c Release --no-restore --filter FullyQualifiedName~DKH.CustomerService.IntegrationTests.Architecture",
-  "passed": 39,
+  "passed": 43,
   "failed": 0,
   "skipped": 0,
   "registered_rpcs": 88,
@@ -13,7 +13,7 @@
   "technical_with_effects": 13,
   "reserved": 1,
   "rejected_current_bindings_or_findings": 0,
-  "compiler_evidence_sha256": "b22da162ba385a3a2a8083a59ad4fe874f777f6c3b3fb2297f7ec3123e8f39f8",
-  "role_evidence_sha256": "68c955c2c960e0c0f543f57f5fe6f992fe870ffce975d94a67bfd95def41c82e",
-  "test_log_sha256": "03cec0d78d1321a3513db0b6693b1e6c429cf482e00244435ea1c29264ce8f60"
+  "compiler_evidence_sha256": "b81d90bc3ede2df6abeac09e31b8db97f0ffc9dbb99b11e82e10b82596583d3c",
+  "role_evidence_sha256": "769232d8a4a5ca00b45c771a88b301e5c107b86bb919f1fbbe0a9a6c67e81c44",
+  "test_log_sha256": "8a25a02a3051bc5a679d107180f6685b88e35d65a8c4b973657e4d7f5dd36369"
 }

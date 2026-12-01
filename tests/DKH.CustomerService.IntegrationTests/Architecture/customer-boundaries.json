@@ -96,7 +96,7 @@
       "DispatchMethod": null,
       "RequestTypes": [],
       "TechnicalCalls": {
-        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.DownloadToAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.DownloadToAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await-optional-transfer",
         "M:DKH.Platform.DataExchange.Import.IPlatformImportService.ImportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.String,System.Threading.CancellationToken)": "reply"
       }
     },
@@ -110,7 +110,7 @@
       "RequestTypes": [],
       "TechnicalCalls": {
         "M:DKH.Platform.DataExchange.Export.IPlatformExportService.ExportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.Threading.CancellationToken)": "await",
-        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.UploadAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await"
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.UploadAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await-optional-transfer"
       }
     },
     {
@@ -123,7 +123,7 @@
       "RequestTypes": [],
       "TechnicalCalls": {
         "M:Grpc.Core.IAsyncStreamReader`1.MoveNext(System.Threading.CancellationToken)": "stream-condition",
-        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.DownloadToAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.DownloadToAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await-optional-transfer",
         "M:DKH.Platform.DataExchange.Import.IPlatformImportService.ImportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.String,System.Threading.CancellationToken)": "reply"
       }
     },
@@ -137,7 +137,7 @@
       "RequestTypes": [],
       "TechnicalCalls": {
         "M:DKH.Platform.DataExchange.Export.IPlatformExportService.ExportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.Threading.CancellationToken)": "await",
-        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.UploadAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.UploadAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await-optional-transfer",
         "M:Grpc.Core.IAsyncStreamWriter`1.WriteAsync(`0)": "stream-write"
       }
     },

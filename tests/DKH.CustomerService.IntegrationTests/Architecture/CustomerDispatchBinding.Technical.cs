@@ -150,8 +150,10 @@ internal static partial class CustomerDispatchBinding
 
         return resultUse switch
         {
-            "reply" => AwaitedChain() && ReachesReply(transportCall, [transportCall], operations),
-            "await" => AwaitedChain(),
+            "reply" => AwaitedChain() && CompletesBeforeNormalExit(transportCall, operations[0])
+                && ReachesReply(transportCall, [transportCall], operations),
+            "await" => AwaitedChain() && CompletesBeforeNormalExit(transportCall, operations[0]),
+            "await-optional-transfer" => AwaitedChain(),
             "stream-write" => StreamParameter(call.Instance) && AwaitedChain(),
             "stream-condition" => StreamParameter(call.Instance) && AwaitedChain()
                 && operations.OfType<IWhileLoopOperation>().Any(loop => loop.Condition is not null

@@ -207,8 +207,10 @@ public sealed partial class CustomerTransportBoundaryTests
         verify.Should().Throw<InvalidOperationException>().WithMessage("*input or result binding changed*RevokeAsync*");
     }
 
-    [Fact]
-    public void A_command_cannot_hide_an_actor_substitution_with_other_valid_inputs()
+    [Theory]
+    [InlineData("new CustomerAccountIdentity(\"other-issuer\", \"other-subject\")")]
+    [InlineData("ResolveIdentity(context) with { Subject = \"other-subject\" }")]
+    public void A_command_cannot_hide_an_actor_substitution_with_other_valid_inputs(string replacement)
     {
         const string transport = "DKH.CustomerService.Api.Services.CustomerAccountGrpcService";
         const string method = "UpdateCustomerAccount";
@@ -217,12 +219,45 @@ public sealed partial class CustomerTransportBoundaryTests
         var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
         var identity = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(call =>
             call.Expression is IdentifierNameSyntax { Identifier.ValueText: "ResolveIdentity" });
-        var altered = syntax.ReplaceNode(identity, SyntaxFactory.ParseExpression("new CustomerAccountIdentity(\"other-issuer\", \"other-subject\")"));
+        var altered = syntax.ReplaceNode(identity, SyntaxFactory.ParseExpression(replacement));
         var mutated = ReplaceOwnerMethod(original, syntax, altered);
 
         Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
             OwnerMember(mutated, transport, method), OwnerContract(transport, method));
         verify.Should().Throw<InvalidOperationException>().WithMessage("*authenticated Customer account identity*");
+    }
+
+    [Fact]
+    public void A_technical_acknowledgement_cannot_bypass_revocation()
+    {
+        const string transport = "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService";
+        const string method = "RevokeAccess";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, transport, method);
+        var mutated = ReplaceBody(original, member, """
+            if (request.GrantId is null) return new RevokeAccessResponse();
+            await grantsService.RevokeAsync(request.GrantId.ToGuid(), context.CancellationToken);
+            return new RevokeAccessResponse();
+            """);
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, transport, method), OwnerContract(transport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*input or result binding changed*RevokeAsync*");
+    }
+
+    [Fact]
+    public void An_owned_delivery_consent_mapper_cannot_discard_the_dispatch_result()
+    {
+        const string transport = "DKH.CustomerService.Api.Services.DeliveryContactGrpcService";
+        const string method = "RecordDeliveryContactConsent";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var mapper = original.GetTypeByMetadataName(transport)!.GetMembers("Map").OfType<IMethodSymbol>()
+            .Single(candidate => candidate.Parameters.Single().Type.Name == "DeliveryContactConsentView");
+        var syntax = (MethodDeclarationSyntax)mapper.DeclaringSyntaxReferences.Single().GetSyntax();
+        var mutated = ReplaceOwnerMethod(original, syntax, syntax.WithExpressionBody(
+            SyntaxFactory.ArrowExpressionClause(SyntaxFactory.ParseExpression("new DeliveryContactConsentModel()"))));
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, transport, method), OwnerContract(transport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*completion/result is discarded*");
     }
 
     [Fact]
