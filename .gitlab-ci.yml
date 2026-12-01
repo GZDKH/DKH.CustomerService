@@ -9,3 +9,29 @@ include:
 
 variables:
   COMPOSE_SERVICE_NAME: "customer-service"
+
+integration-test:
+  tags: [dkh-dotnet-build]
+  rules:
+    - !reference [.dotnet-native-admission, rules]
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PROJECT_PATH == "gzdkh/services/DKH.CustomerService"'
+      changes:
+        - .gitlab-ci.yml
+        - global.json
+        - Directory.Build.*
+        - Directory.Packages.props
+        - DKH.CustomerService.Api/**/*
+        - DKH.CustomerService.Application/**/*
+        - DKH.CustomerService.Contracts/**/*
+        - DKH.CustomerService.Domain/**/*
+        - DKH.CustomerService.Infrastructure/**/*
+        - tests/DKH.CustomerService.IntegrationTests/**/*
+  script:
+    - !reference [.dotnet-integration-test, script]
+    - test -s tests/DKH.CustomerService.IntegrationTests/obj/a71-customer57/compiler-evidence.json
+    - test -s tests/DKH.CustomerService.IntegrationTests/obj/a71-customer57/production-roles.json
+  artifacts:
+    paths:
+      - .artifacts/integration-diagnostics/
+      - tests/DKH.CustomerService.IntegrationTests/obj/a71-customer57/compiler-evidence.json
+      - tests/DKH.CustomerService.IntegrationTests/obj/a71-customer57/production-roles.json

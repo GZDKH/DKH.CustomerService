@@ -23,8 +23,7 @@ public sealed partial class CustomerTransportBoundaryTests
         var compilation = fixture.Compilation;
         var manifest = ReadManifest();
         var transports = Types(compilation.Assembly.GlobalNamespace).Where(IsGrpcTransport).ToArray();
-        var actual = transports.SelectMany(type => type.GetMembers().OfType<IMethodSymbol>()
-            .Where(method => method.IsOverride && method.DeclaringSyntaxReferences.Length != 0)
+        var actual = transports.SelectMany(type => RegisteredRpcImplementations(type)
             .Select(method => (Transport: type.ToDisplayString(), Method: method))).ToArray();
         var calls = compilation.SyntaxTrees.SelectMany(tree =>
         {
@@ -95,7 +94,7 @@ public sealed partial class CustomerTransportBoundaryTests
             string? analysisFailure = null;
             try
             {
-                analysis = ProductionBoundaryKernel.Analyze(compilation, roles);
+                analysis = AnalyzeOwnerOperation(compilation, member, roles);
             }
             catch (InvalidOperationException error)
             {
@@ -187,6 +186,40 @@ public sealed partial class CustomerTransportBoundaryTests
         => type.DeclaringSyntaxReferences.Length != 0 && Bases(type).Any(parent => parent.GetAttributes()
             .Any(attribute => attribute.AttributeClass?.ToDisplayString() == "Grpc.Core.BindServiceMethodAttribute"));
 
+    private static IEnumerable<IMethodSymbol> RegisteredRpcImplementations(INamedTypeSymbol transport)
+    {
+        var hierarchy = Bases(transport).Prepend(transport).ToArray();
+        var serviceBase = hierarchy.Single(type => type.GetAttributes().Any(attribute =>
+            attribute.AttributeClass?.ToDisplayString() == "Grpc.Core.BindServiceMethodAttribute"));
+        var candidates = hierarchy.TakeWhile(type => !SymbolEqualityComparer.Default.Equals(type, serviceBase))
+            .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>()).ToArray();
+        var registered = serviceBase.GetMembers().OfType<IMethodSymbol>().Where(method => method.IsVirtual
+            && method.Parameters.LastOrDefault()?.Type.ToDisplayString() == "Grpc.Core.ServerCallContext");
+        foreach (var rpc in registered)
+        {
+            var implementation = candidates.FirstOrDefault(method => Overrides(method, rpc));
+            if (implementation is null || implementation.DeclaringSyntaxReferences.Length == 0)
+            {
+                throw new InvalidOperationException("Registered RPC has no owned implementation: " + rpc);
+            }
+
+            yield return implementation;
+        }
+    }
+
+    private static bool Overrides(IMethodSymbol method, IMethodSymbol serviceDeclaration)
+    {
+        for (var declaration = method.OverriddenMethod; declaration is not null; declaration = declaration.OverriddenMethod)
+        {
+            if (SymbolEqualityComparer.Default.Equals(declaration.OriginalDefinition, serviceDeclaration.OriginalDefinition))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static IEnumerable<INamedTypeSymbol> Bases(INamedTypeSymbol type)
     {
         for (var parent = type.BaseType; parent is not null; parent = parent.BaseType)
@@ -253,6 +286,82 @@ public sealed partial class CustomerTransportBoundaryTests
                         yield return nested;
                     }
                 }
+            }
+        }
+    }
+
+    private static ProductionAnalysis AnalyzeOwnerOperation(CSharpCompilation compilation, IMethodSymbol rpc, ProductionRoles roles)
+    {
+        var primary = ProductionBoundaryKernel.Analyze(compilation, roles);
+        var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+        var helpers = OwnedExecutableMembers(compilation, rpc, visited)
+            .Where(method => !SymbolEqualityComparer.Default.Equals(method.ContainingType, rpc.ContainingType))
+            .Select(method => ProductionBoundaryKernel.Analyze(compilation, roles with
+            {
+                Transport = MetadataName(method.ContainingType),
+                Method = method.Name,
+                MethodDeclarationId = method.GetDocumentationCommentId(),
+            }));
+        return primary with { Findings = [.. primary.Findings, .. helpers.SelectMany(helper => helper.Findings).Distinct()] };
+    }
+
+    private static string MetadataName(INamedTypeSymbol type)
+        => type.ContainingType is { } parent ? MetadataName(parent) + "+" + type.MetadataName
+            : type.ContainingNamespace.IsGlobalNamespace ? type.MetadataName
+            : type.ContainingNamespace.ToDisplayString() + "." + type.MetadataName;
+
+    private static IEnumerable<IMethodSymbol> OwnedExecutableMembers(CSharpCompilation compilation, IMethodSymbol member, HashSet<ISymbol> visited)
+    {
+        member = member.OriginalDefinition.PartialImplementationPart ?? member.OriginalDefinition;
+        if (!visited.Add(member))
+        {
+            yield break;
+        }
+
+        var references = member.DeclaringSyntaxReferences;
+        if (references.Length == 0)
+        {
+            yield break;
+        }
+
+        var syntax = references.Single();
+        var model = compilation.GetSemanticModel(syntax.SyntaxTree);
+        var declaration = syntax.GetSyntax();
+        var body = model.GetOperation(declaration);
+        if (body is null && (declaration is AccessorDeclarationSyntax { Body: null, ExpressionBody: null }
+            || declaration is ParameterSyntax { Parent.Parent: RecordDeclarationSyntax } && member.MethodKind == MethodKind.PropertyGet
+            || declaration is TypeDeclarationSyntax && member.MethodKind == MethodKind.Constructor))
+        {
+            yield break;
+        }
+
+        if (body is null)
+        {
+            throw new InvalidOperationException("Owned member body is unresolved: " + member);
+        }
+
+        yield return member;
+        foreach (var operation in body.Descendants())
+        {
+            IMethodSymbol? target = operation switch
+            {
+                IInvocationOperation call => call.TargetMethod,
+                IObjectCreationOperation creation => creation.Constructor,
+                IMethodReferenceOperation method => method.Method,
+                IPropertyReferenceOperation property when property.Parent is IAssignmentOperation assignment
+                    && ReferenceEquals(assignment.Target, property) => property.Property.SetMethod,
+                IPropertyReferenceOperation property => property.Property.GetMethod,
+                _ => null,
+            };
+            if (target is null || target.MethodKind == MethodKind.LocalFunction
+                || !SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, compilation.Assembly))
+            {
+                continue;
+            }
+
+            foreach (var child in OwnedExecutableMembers(compilation, target, visited))
+            {
+                yield return child;
             }
         }
     }

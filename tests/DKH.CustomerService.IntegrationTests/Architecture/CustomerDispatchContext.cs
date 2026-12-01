@@ -68,7 +68,7 @@ internal sealed class CustomerDispatchContext
         return type;
     }
 
-    private IOperation ResolveValue(IOperation value)
+    internal IOperation ResolveValue(IOperation value)
     {
         var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         while (true)

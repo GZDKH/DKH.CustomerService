@@ -1,6 +1,7 @@
 using DKH.CommerceNetworkService.IntegrationTests.Architecture;
 using FluentAssertions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace DKH.CustomerService.IntegrationTests.Architecture;
 
@@ -23,14 +24,32 @@ public sealed partial class CustomerTransportBoundaryTests
             VerificationTransport, "VerifyEmail", changed.GetDocumentationCommentId()!)).Findings.Should().BeEmpty();
     }
 
+    [Fact]
+    public void A_registered_Rpc_cannot_fall_back_to_its_generated_base_implementation()
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var source = VerificationMember(original).DeclaringSyntaxReferences.Single();
+        var tree = source.SyntaxTree;
+        var root = tree.GetRoot().RemoveNode(source.GetSyntax(), SyntaxRemoveOptions.KeepNoTrivia)!;
+        var mutated = original.ReplaceSyntaxTree(tree, tree.WithRootAndOptions(root, tree.Options));
+        SemanticCompilationFixture.RequireCompilation(mutated);
+        var transport = mutated.GetTypeByMetadataName(VerificationTransport)!;
+
+        Action inventory = () => _ = RegisteredRpcImplementations(transport).ToArray();
+        inventory.Should().Throw<InvalidOperationException>().WithMessage("*no owned implementation*VerifyEmail*");
+    }
+
     [Theory]
     [InlineData("return await verification.VerifyEmailAsync(ResolveStorefrontId(request.StorefrontId), request.UserId, request.Email, request.Code, CancellationToken.None);", "*cancellation token*")]
     [InlineData("return await verification.VerifyEmailAsync(Guid.Empty, request.UserId, request.Email, request.Code, context.CancellationToken);", "*caller request input*")]
     [InlineData("return await verification.VerifyEmailAsync(ResolveStorefrontId(request.StorefrontId), \"fixture-substitute-user\", request.Email, request.Code, context.CancellationToken);", "*caller request input*")]
     [InlineData("return await verification.VerifyEmailAsync(ResolveStorefrontId(request.StorefrontId), request.UserId, \"fixture-substitute-contact\", request.Code, context.CancellationToken);", "*caller request input*")]
     [InlineData("return await verification.VerifyEmailAsync(ResolveStorefrontId(request.StorefrontId), request.UserId, request.Email, \"fixture-substitute-code\", context.CancellationToken);", "*caller request input*")]
+    [InlineData("return await verification.VerifyEmailAsync(ResolveStorefrontId(request.StorefrontId), request.UserId, request.Email, request.Email, context.CancellationToken);", "*exact caller request input (code)*")]
+    [InlineData("return await verification.VerifyEmailAsync(ResolveStorefrontId(request.StorefrontId), request.Email, request.UserId, request.Code, context.CancellationToken);", "*exact caller request input (userId)*")]
     [InlineData("request = new VerifyEmailRequest(); return await " + VerificationDispatch + ";", "*binding parameter*")]
     [InlineData("await " + VerificationDispatch + "; return new VerifyEmailResponse();", "*completion/result is discarded*")]
+    [InlineData("return (await " + VerificationDispatch + ").Result is not null ? new VerifyEmailResponse() : new VerifyEmailResponse();", "*completion/result is discarded*")]
     [InlineData("Func<Task<VerifyEmailResponse>> unused = () => " + VerificationDispatch + "; _ = unused; await Task.Yield(); return new VerifyEmailResponse();", "*completion/result is discarded*")]
     [InlineData("_ = verification.ToString(); await Task.Yield(); return new VerifyEmailResponse();", "*Required typed dispatch*")]
     public void Verification_dispatch_refuses_substituted_inputs_lifetime_or_discarded_completion(string body, string failure)
@@ -61,7 +80,32 @@ public sealed partial class CustomerTransportBoundaryTests
             && finding.OwnerAssembly == "DKH.CustomerService.Api");
     }
 
-    private static IMethodSymbol VerificationMember(Microsoft.CodeAnalysis.CSharp.CSharpCompilation compilation)
+    [Fact]
+    public void An_owned_cross_type_helper_cannot_hide_persistence_beside_a_valid_dispatch()
+    {
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var fixture = CSharpSyntaxTree.ParseText("""
+            internal static class CustomerBoundaryControlHelper
+            {
+                internal static async System.Threading.Tasks.Task Persist(System.Threading.CancellationToken token)
+                {
+                    var db = (DKH.CustomerService.Application.Abstractions.IAppDbContext)null!;
+                    await db.SaveChangesAsync(token);
+                }
+            }
+            """, (CSharpParseOptions)VerificationMember(original).DeclaringSyntaxReferences.Single().SyntaxTree.Options,
+            path: "CustomerBoundaryControlHelper.cs");
+        var withHelper = original.AddSyntaxTrees(fixture);
+        var mutated = ReplaceBody(withHelper, VerificationMember(withHelper),
+            "await CustomerBoundaryControlHelper.Persist(context.CancellationToken); return await " + VerificationDispatch + ";");
+        var member = VerificationMember(mutated);
+        var roles = CustomerBoundaryContract.Roles(VerificationTransport, "VerifyEmail", member.GetDocumentationCommentId()!);
+
+        AnalyzeOwnerOperation(mutated, member, roles).Findings
+            .Should().Contain(finding => finding.Kind == "Repository" && finding.Path == "CustomerBoundaryControlHelper.cs");
+    }
+
+    private static IMethodSymbol VerificationMember(CSharpCompilation compilation)
         => compilation.GetTypeByMetadataName(VerificationTransport)!.GetMembers("VerifyEmail").OfType<IMethodSymbol>().Single();
 
     private static CustomerBoundaryOperation VerificationContract()

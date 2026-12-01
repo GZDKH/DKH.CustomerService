@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DKH.CustomerService.IntegrationTests.Architecture;
 
 /// <summary>Finite receiving protocol checks; forbidden business/storage analysis remains in the canonical engine.</summary>
-internal static class CustomerDispatchBinding
+internal static partial class CustomerDispatchBinding
 {
     internal static CustomerDispatchEvidence[] VerifyAll(CSharpCompilation compilation, IMethodSymbol rpc,
         CustomerBoundaryOperation contract)
@@ -19,7 +19,7 @@ internal static class CustomerDispatchBinding
                 throw new InvalidOperationException("A technical disposition gained an undeclared Application dispatch: " + rpc);
             }
 
-            return [];
+            return VerifyTechnicalCalls(compilation, rpc, contract);
         }
 
         if (string.IsNullOrWhiteSpace(contract.DispatchType) || string.IsNullOrWhiteSpace(contract.DispatchMethod)
@@ -203,8 +203,27 @@ internal static class CustomerDispatchBinding
                 throw new InvalidOperationException("Dispatch lost the exact caller cancellation token: " + rpc);
             }
 
+            foreach (var callback in call.Arguments.Where(argument => argument.Parameter?.Type.TypeKind == TypeKind.Delegate))
+            {
+                if (!ReviewedCallback(call, callback, context, operations))
+                {
+                    throw new InvalidOperationException("Dispatch replaced the reviewed caller callback: " + rpc);
+                }
+            }
+
             foreach (var argument in call.Arguments.Where(argument => argument != token && argument.Parameter?.Type.TypeKind != TypeKind.Delegate))
             {
+                if (contract.ExactRequestMembers is { } exact)
+                {
+                    if (!exact.TryGetValue(argument.Parameter!.Name, out var member)
+                        || !ExactRequestMember(argument, member, requests.Single(), rpc))
+                    {
+                        throw new InvalidOperationException("Dispatch replaced the exact caller request input (" + argument.Parameter.Name + "): " + rpc);
+                    }
+
+                    continue;
+                }
+
                 if (!requests.Any(request => FromRequest(argument.Value, request, operations,
                         new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
                     && !FromCaller(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
@@ -380,6 +399,29 @@ internal static class CustomerDispatchBinding
                 new HashSet<ISymbol>(visited, SymbolEqualityComparer.Default)));
     }
 
+    private static bool ExactRequestMember(IArgumentOperation argument, string expectedMember,
+        IParameterSymbol request, IMethodSymbol rpc)
+    {
+        var value = Unwrap(argument.Value);
+        if (argument.Parameter?.Name == "storefrontId")
+        {
+            if (value is not IInvocationOperation { Arguments.Length: 1 } call
+                || call.TargetMethod.Name != "ResolveStorefrontId"
+                || !SymbolEqualityComparer.Default.Equals(call.TargetMethod.ContainingType, rpc.ContainingType))
+            {
+                return false;
+            }
+
+            value = Unwrap(call.Arguments[0].Value);
+        }
+
+        return value is IPropertyReferenceOperation { Instance: { } receiver } property
+            && property.Property.Name == expectedMember
+            && SymbolEqualityComparer.Default.Equals(property.Property.ContainingType, request.Type)
+            && Unwrap(receiver) is IParameterReferenceOperation parameter
+            && SymbolEqualityComparer.Default.Equals(parameter.Parameter, request);
+    }
+
     private static bool FromRequest(IOperation value, IParameterSymbol request, IOperation[] operations, HashSet<ISymbol> visited)
     {
         foreach (var operation in Walk(value))
@@ -550,23 +592,33 @@ internal static class CustomerDispatchBinding
     {
         var operations = allOperations.Where(operation => ReferenceEquals(EnclosingCallable(operation, root), scope)).ToArray();
         var returns = operations.OfType<IReturnOperation>().Where(operation => operation.ReturnedValue is not null).ToArray();
-        for (var parent = dispatch.Parent; parent is not null; parent = parent.Parent)
+        var tainted = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+        bool SuppliesReply(IOperation value, bool includeCalls)
         {
-            if (parent is IAnonymousFunctionOperation or ILocalFunctionOperation)
+            if (value is IAnonymousFunctionOperation or ILocalFunctionOperation)
             {
-                break;
+                return false;
             }
 
-            if (parent is IReturnOperation)
+            if (value is IConditionalOperation conditional)
             {
-                return true;
+                return conditional.WhenFalse is not null
+                    && SuppliesReply(conditional.WhenTrue, includeCalls)
+                    && SuppliesReply(conditional.WhenFalse, includeCalls);
             }
+
+            if (value is ICoalesceOperation coalesce)
+            {
+                return SuppliesReply(coalesce.Value, includeCalls) && SuppliesReply(coalesce.WhenNull, includeCalls);
+            }
+
+            return value is ILocalReferenceOperation local && tainted.Contains(local.Local)
+                || includeCalls && value is IInvocationOperation call && admittedReplies.Contains(call)
+                || value.ChildOperations.Any(child => SuppliesReply(child, includeCalls));
         }
 
-        var tainted = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-        bool ReadsTainted(IOperation value) => ValueWalk(value).OfType<ILocalReferenceOperation>().Any(reference => tainted.Contains(reference.Local));
-        bool DerivedResult(IOperation value) => ReadsTainted(value)
-            || ValueWalk(value).OfType<IInvocationOperation>().Any(admittedReplies.Contains);
+        bool ReadsTainted(IOperation value) => SuppliesReply(value, includeCalls: false);
+        bool DerivedResult(IOperation value) => SuppliesReply(value, includeCalls: true);
         ILocalSymbol? PropertyOwner(IPropertyReferenceOperation property)
         {
             if (property.Instance is not null && Unwrap(property.Instance) is ILocalReferenceOperation local)
@@ -587,7 +639,7 @@ internal static class CustomerDispatchBinding
         }
 
         bool Stable(ILocalSymbol local) => LocalValues(local, operations, out var values, out var escapes) && escapes.Length == 0
-            && values.All(value => ValueWalk(value).OfType<IInvocationOperation>().Any(admittedReplies.Contains) || ReadsTainted(value)
+            && values.All(value => DerivedResult(value)
                 || (value.Parent is IVariableInitializerOperation && Unwrap(value) is IObjectCreationOperation))
             && operations.OfType<ISimpleAssignmentOperation>()
                 .Where(assignment => assignment.Target is IPropertyReferenceOperation property
@@ -672,8 +724,9 @@ internal static class CustomerDispatchBinding
             }
         } while (tainted.Count != previous);
 
-        return returns.Any(operation => ReadsTainted(operation.ReturnedValue!))
-            || authorizationResource is not null && ReadsTainted(authorizationResource.Value);
+        return authorizationResource is not null
+            ? DerivedResult(authorizationResource.Value)
+            : returns.Length != 0 && returns.All(operation => DerivedResult(operation.ReturnedValue!));
     }
 
     private static IEnumerable<IOperation> ValueWalk(IOperation root)
@@ -1054,6 +1107,54 @@ internal static class CustomerDispatchBinding
             && LocalValues(local.Local, operations, out var values, out var outCalls) && outCalls.Length == 0
             && values.Length == 1 && values.All(item => NotificationCaller(item, context, operations,
                 new HashSet<ISymbol>(visited, SymbolEqualityComparer.Default)));
+    }
+
+    private static bool ReviewedCallback(IInvocationOperation dispatch, IArgumentOperation callback,
+        IParameterSymbol context, IOperation[] operations)
+    {
+        if (Unwrap(callback.Value) is not IDelegateCreationOperation creation)
+        {
+            return false;
+        }
+
+        var owner = dispatch.TargetMethod.ContainingType.ToDisplayString();
+        if (owner == "DKH.CustomerService.Application.CustomerAccounts.CustomerStorefrontMembership"
+            && creation.Target is IAnonymousFunctionOperation scope)
+        {
+            var returns = ValueWalk(scope.Body).OfType<IReturnOperation>().ToArray();
+            return returns is [{ ReturnedValue: IInvocationOperation resolver }]
+                && resolver.TargetMethod.Name == "RequireStorefrontId"
+                && resolver.TargetMethod.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.Services.CustomerAccountGrpcService"
+                && IsCallerContext(resolver.Arguments.Single().Value, context, operations,
+                    new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+        }
+
+        if (owner != "DKH.CustomerService.Application.NotificationRecipients.CurrentNotificationRecipient"
+            || creation.Target is not IMethodReferenceOperation reference)
+        {
+            return false;
+        }
+
+        var local = operations.OfType<ILocalFunctionOperation>()
+            .SingleOrDefault(function => SymbolEqualityComparer.Default.Equals(function.Symbol, reference.Method));
+        if (local?.Body is not { } body || local.Symbol.Parameters is not [var token])
+        {
+            return false;
+        }
+
+        var returnsFromFence = ValueWalk(body).OfType<IReturnOperation>().ToArray();
+        return returnsFromFence is [{ ReturnedValue: IInvocationOperation guard }]
+            && guard.TargetMethod.Name == "RequireCurrent"
+            && guard.Instance is not null
+            && NotificationCaller(guard.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            && CallerToken(guard.Arguments.Single().Value, token, [.. Walk(body)], new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            && body.Operations.FirstOrDefault() is IConditionalOperation refusal
+            && refusal.Condition is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, Operand: IInvocationOperation same }
+            && same.TargetMethod.Name == "ReferenceEquals" && same.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object
+            && same.Arguments.All(argument => CallerHttpContext(argument.Value, context, operations,
+                new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+            && Unwrap(same.Arguments[1].Value) is ILocalReferenceOperation
+            && ValueWalk(refusal.WhenTrue).OfType<IThrowOperation>().Any();
     }
 
     private static bool TrustedCallbackInput(IOperation value, IParameterSymbol context, IOperation[] operations)

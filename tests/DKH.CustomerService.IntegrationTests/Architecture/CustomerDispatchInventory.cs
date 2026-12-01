@@ -1,6 +1,5 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace DKH.CustomerService.IntegrationTests.Architecture;
@@ -13,7 +12,7 @@ internal static class CustomerDispatchInventory
 
     internal static Candidate[] Discover(CSharpCompilation compilation, IMethodSymbol rpc)
     {
-        var calls = Calls(compilation, rpc, [], [], new CustomerDispatchContext(), new HashSet<ISymbol>(SymbolEqualityComparer.Default)).ToArray();
+        var calls = Locate(compilation, rpc).ToArray();
         return [.. calls.Where(item => IsApplicationDispatch(item.Call))
             .GroupBy(item => string.Join("/", item.Path) + "|" + item.Call.TargetMethod.OriginalDefinition.GetDocumentationCommentId(), StringComparer.Ordinal)
             .Select(group =>
@@ -55,36 +54,47 @@ internal static class CustomerDispatchInventory
         return true;
     }
 
-    private sealed record Located(IInvocationOperation Call, string[] Path, string[] Controls, CustomerDispatchContext Context);
+    internal sealed record Located(IInvocationOperation Call, string[] Path, string[] Controls, CustomerDispatchContext Context,
+        IInvocationOperation[] ForwardingCalls);
+
+    internal static IEnumerable<Located> Locate(CSharpCompilation compilation, IMethodSymbol rpc, IOperation? root = null)
+        => Calls(compilation, rpc, [], [], new CustomerDispatchContext(), [],
+            new HashSet<ISymbol>(SymbolEqualityComparer.Default), root);
 
     private static IEnumerable<Located> Calls(CSharpCompilation compilation, IMethodSymbol member,
-        string[] path, string[] inheritedControls, CustomerDispatchContext context, HashSet<ISymbol> visited)
+        string[] path, string[] inheritedControls, CustomerDispatchContext context,
+        IInvocationOperation[] forwardingCalls, HashSet<ISymbol> visited, IOperation? root = null)
     {
         if (!visited.Add(member.OriginalDefinition))
         {
             yield break;
         }
 
-        foreach (var syntax in member.DeclaringSyntaxReferences)
+        foreach (var syntax in (member.PartialImplementationPart ?? member).DeclaringSyntaxReferences)
         {
-            var model = compilation.GetSemanticModel(syntax.SyntaxTree);
-            foreach (var expression in syntax.GetSyntax().DescendantNodes().OfType<InvocationExpressionSyntax>())
+            var body = root ?? compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax.GetSyntax());
+            if (body is null)
             {
-                if (model.GetOperation(expression) is not IInvocationOperation call)
+                continue;
+            }
+
+            foreach (var call in body.Descendants().OfType<IInvocationOperation>())
+            {
+                if (call.IsImplicit)
                 {
                     continue;
                 }
 
                 var controls = inheritedControls.Concat(call.Arguments.Select(argument => CustomerDispatchBinding.ControlInput(call, argument))
                     .Where(identity => identity.Length != 0)).Distinct(StringComparer.Ordinal).ToArray();
-                yield return new Located(call, path, controls, context);
+                yield return new Located(call, path, controls, context, forwardingCalls);
                 if (SymbolEqualityComparer.Default.Equals(call.TargetMethod.ContainingAssembly, compilation.Assembly)
                     && call.TargetMethod.MethodKind != MethodKind.LocalFunction
                     && call.TargetMethod.DeclaringSyntaxReferences.Length == 1)
                 {
                     var helper = call.TargetMethod.OriginalDefinition.GetDocumentationCommentId()
                         ?? throw new InvalidOperationException("Owned helper identity is unresolved.");
-                    foreach (var nested in Calls(compilation, call.TargetMethod, [.. path, helper], controls, context.Follow(call),
+                    foreach (var nested in Calls(compilation, call.TargetMethod, [.. path, helper], controls, context.Follow(call), [.. forwardingCalls, call],
                                  new HashSet<ISymbol>(visited, SymbolEqualityComparer.Default)))
                     {
                         yield return nested;

@@ -3,48 +3,54 @@
   "method": "focused-review",
   "result": "passed",
   "capability_unavailable": true,
-  "base_sha": "983e84f7379cf6b646410fea4c867583418d5b6c",
+  "base_sha": "cb6102b19c7e13dd60810a59f9293fbdaa1b7a2d",
   "reviewed_blobs": {
+    ".gitlab-ci.yml": "7d3cf8d4ff018859f7ca9c0b7154582277ea7d4a",
     "DKH.CustomerService.Api/Grpc/Services/NotificationRecipient/v2/NotificationRecipientGrpcService.cs": "aed53e2b31a0c18dce20ce3c06812142d5212bc0",
     "DKH.CustomerService.Api/Services/ContactVerificationGrpcService.cs": "aab40706cbbff868b63614bf6569b4f68591f4ad",
     "DKH.CustomerService.Api/Services/CustomerAccountGrpcService.cs": "b14fb6f928733ec718768fbe8441cc8b84961fbb",
     "DKH.CustomerService.Api/Services/DeliveryContactGrpcService.cs": "1011dd458e891ea3eb68d995dce8a1b8cceacf0b",
+    "DKH.CustomerService.Application/ConfigureServices.cs": "7e63747025e112b8ffc094a35cdb4be278cc4ff2",
     "DKH.CustomerService.Application/ContactVerification/ContactVerificationUseCases.cs": "f21f3c3c9169e25d1bacdae16a1dc7b14489eaf4",
     "DKH.CustomerService.Application/ContactVerification/IContactVerificationUseCases.cs": "7465b57db967924d78bd16e81e8e8100bb69a7e8",
     "DKH.CustomerService.Application/CustomerAccounts/CustomerStorefrontMembership.cs": "dbc557fceab213b474bd272cb4f76682e8e109c3",
     "DKH.CustomerService.Application/DeliveryContacts/DeliveryContactInputs.cs": "b197cecd9ce8367d5f4d9e6d9a288c9096c2d9a7",
     "DKH.CustomerService.Application/NotificationRecipients/NotificationRecipientIdentity.cs": "662117688a5b16c7ee0cf9b3a99fcbe7c447c8e9",
-    "openspec/changes/add-purpose-scoped-notification-recipient/task-evidence.json": "6b154aded0f29300f92843680c2c21b510404190",
-    "openspec/changes/enforce-customer-transport-boundaries/evidence/complete-runtime-authoring.json": "608960c2e37c14cbb7e88761800469b265e83e93",
-    "openspec/changes/enforce-customer-transport-boundaries/evidence/runtime-authoring.json": "21b783353bffe98ecb6495df28d272c28bb381ef",
-    "openspec/changes/enforce-customer-transport-boundaries/task-evidence.json": "abe3cb35c9b269d8861adba75c8e2fb8d174721d",
     "tests/DKH.CustomerService.Application.Tests/ContactVerificationUseCasesTests.cs": "22615d63e72b6cbac43ccddf3dc7c9718776a21a",
     "tests/DKH.CustomerService.Application.Tests/CustomerStorefrontMembershipTests.cs": "59e2d0902984da8be742dc4682d14f8b96854c0d",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryCompilation.cs": "756a0cdb721e6e384b31a07a26a3f54ee6169d92",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryContract.cs": "36b67ff98f150aa9c5373f85e0b16690efd3fa0a",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryOperation.cs": "2186e83f17895a95fefe49b48b78e56689aeeed0",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerContactBoundaryControlTests.cs": "51f828e8ccc71116b510a806c0f82ae464ddf969",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.cs": "99b50c291aecc9cfe874315d6fada30ffe2cb478",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerForwardingControlTests.cs": "4a23bbaf4b390008a23c01e3c223a20cd8beb284",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerTransportBoundaryTests.cs": "f75bcf35224c45cc268a54a086345437886e8d19",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/CompilerCommonPackageInputAdmission.cs.txt": "61ae1a7cab4367ec4d203169ad2701ce32955b07",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/ProductionBoundaryKernel.cs.txt": "bca45e486fa5cb5ae304077a01c6aa05cdf38dea",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/SemanticCompilationFixture.cs.txt": "d949c800d9f81c2192c84fbd7b71bcac914149b3",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/engine-candidate.json": "bc97e40ad1010044a10d5c41b24f1c6ef428e861",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/customer-boundaries.json": "c1e2f9372094f1b4d18025839811dc195fe8fee4",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryManifest.cs": "89c48b7c4273ed73de2c2cafde758c393db0f969",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryOperation.cs": "6e5983d33aa5f5ef108010eedb89edf41eb39694",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerContactBoundaryControlTests.cs": "2027763ce982ea62c2a36a8313a7688c4caad5d0",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.Technical.cs": "04be0738a870a1ecedffa7aab9051dd5c0fc19fd",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.cs": "80affed052d62760875d7a9bd8883ee9ed619455",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchContext.cs": "2400e2aeb0ecc6676bd47b7e4eb4266d6fbf7b05",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchEvidence.cs": "ff4e1ea0804596fae9a6db9f7d24676b71adc5d1",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchInventory.cs": "355b09194cb97a60bcd55d679b127748dc98840c",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerForwardingControlTests.cs": "8f6fd7dc1499c834e07846deeb6c5bfe7b56ebbf",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerTransportBoundaryTests.cs": "7073df9680a6e8fe791bf29fa822640545322e86",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/CompilerCommonPackageInputAdmission.cs.txt": "6517b6f59a6fa60bb02c586578f338df40603d0f",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/ProductionBoundaryKernel.cs.txt": "ded243555c60ce2f621ebcccc156105dec969862",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/SemanticCompilationFixture.cs.txt": "fac13e63a1dcc19e204450e3557cc4ee117890d6",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/engine-binding.json": "bc00351aba31dfb0774101620129074cd0b8deea",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/customer-boundaries.json": "727c95e92f6bd95367122aa77488dbdba87de18a",
+    "tests/DKH.CustomerService.IntegrationTests/DKH.CustomerService.IntegrationTests.csproj": "4fd3b59492ab09b21fac3be385040269a3530014",
+    "tests/DKH.CustomerService.IntegrationTests/Integration/Grpc/ContactVerificationGrpcServiceTests.cs": "27d3b620ee1b09fb0074afaffd2965d95cc86f9c",
     "tests/DKH.CustomerService.IntegrationTests/Integration/Grpc/ContactVerificationPersistenceTests.cs": "546e390530af30cb09cb72c4437b091950676693"
   },
   "checks": [
     {
       "result": "passed",
-      "evidence": "Focused current-source review preserves original ingress policies, identity selection, provider/save behavior, delivery selectors and recipient caller fences. The membership Application use case preserves both MediatR transactions, account completion before scope refusal and timestamp creation. Current production blobs and155Application+464existing runtime Integration passes are recorded in openspec/changes/enforce-customer-transport-boundaries/evidence/complete-runtime-authoring.json; zero failures/skips."
+      "evidence": "Compared the staged Customer runtime delta with protected main. Original ingress policies and caller selection, provider and persistence order, account-before-scope timing, and separate notification and delivery-contact ownership are preserved. Earlier real-provider authoring evidence remains in the existing OpenSpec receipts."
     },
     {
       "result": "passed",
-      "evidence": "Owner-local binding separates authenticated identity from storefront metadata; concrete generic request/reply forwarding, same-context linked cancellation and exact caller-expiry authority are checked. Compiled direct/generic/lifetime substitutions passed23cases, and new void-command/expiry substitutions passed2. All88 actual dispatch bindings now resolve. Canonical generated logging helper analysis still refuses7operations and accepted publisher distribution remains pending; no complete owner qualification is claimed."
+      "evidence": "Compared the publisher manifest and all three test-private engine files with AgentRules immutable publication 2a6b48d52dc278db8f19a6e46cfbdecb30e8f4ca. Customer pins the verified manifest and engine bytes. The focused compiler receipt records 34 passing cases and all 88 operations, including exact-field, caller-token, callback, result and helper refusals."
     },
     {
       "result": "passed",
-      "evidence": "No schema, secret, config key, provider activation or tenant/subject policy change. The three engine candidates remain byte-identical to genuine committed Commerce1364a9 source with explicit producer_delivery_accepted=false and a qualification assertion that refuses the candidate marker. Compiler/deadline/provenance protections remain unchanged."
+      "evidence": "GitLab static lint and protected-main dry-run passed. The Customer-local job retains the inherited isolated fixture, integration script and report gate and exports only compiler and role evidence. No credentials, runtime configuration, provider activation or service permissions are added."
     }
   ]
 }

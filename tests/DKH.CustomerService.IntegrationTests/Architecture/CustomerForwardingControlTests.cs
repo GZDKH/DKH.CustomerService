@@ -134,6 +134,43 @@ public sealed partial class CustomerTransportBoundaryTests
         verify.Should().Throw<InvalidOperationException>().WithMessage("*caller request input (callerValidUntil)*");
     }
 
+    [Fact]
+    public void A_completed_task_cannot_replace_the_authenticated_notification_callback()
+    {
+        const string method = "GetBudgetChangeRecipient";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, RecipientTransport, method);
+        var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
+        var callback = syntax.DescendantNodes().OfType<ArgumentSyntax>().Single(argument => argument.Expression.ToString() == "Current");
+        var changed = syntax.ReplaceNode(callback.Expression, SyntaxFactory.ParseExpression("_ => Task.CompletedTask"));
+        var mutated = ReplaceOwnerMethod(original, syntax, changed);
+
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, RecipientTransport, method), OwnerContract(RecipientTransport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*reviewed caller callback*");
+    }
+
+    [Fact]
+    public void A_technical_stream_cannot_substitute_its_caller_token()
+    {
+        const string transport = "DKH.CustomerService.Api.Grpc.Services.DataExchangeService";
+        const string method = "ImportStream";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, transport, method);
+        var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
+        var model = original.GetSemanticModel(syntax.SyntaxTree);
+        var move = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(node =>
+            model.GetOperation(node) is IInvocationOperation call && call.TargetMethod.Name == "MoveNext");
+        var token = move.ArgumentList.Arguments.Single().Expression;
+        var mutated = ReplaceOwnerMethod(original, syntax,
+            syntax.ReplaceNode(token, SyntaxFactory.ParseExpression("CancellationToken.None")));
+        var contract = OwnerContract(transport, method);
+
+        CustomerDispatchBinding.VerifyAll(original, member, contract).Should().HaveCount(3);
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated, OwnerMember(mutated, transport, method), contract);
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*exact caller cancellation token*MoveNext*");
+    }
+
     private static IMethodSymbol OwnerMember(CSharpCompilation compilation, string transport, string method)
         => compilation.GetTypeByMetadataName(transport)!.GetMembers(method).OfType<IMethodSymbol>().Single();
 

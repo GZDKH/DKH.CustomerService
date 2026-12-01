@@ -8,7 +8,11 @@
       "Disposition": "Technical Platform resource-grant adapter: preserve the existing customer resource restriction, caller authorization and typed grant command; persistence stays in the Platform service.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Identity.IPlatformCurrentUser.IsInRole(System.String)": "role-fence",
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessGrantsService.GrantAsync(DKH.Platform.Authorization.ResourceAccess.Models.GrantCommand,System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
@@ -17,7 +21,10 @@
       "Disposition": "Technical Platform grant-revocation adapter: preserve customer resource selection, caller authorization and awaited completion; no owner business/persistence operation.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessGrantsService.RevokeAsync(System.Guid,System.Threading.CancellationToken)": "await"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
@@ -26,7 +33,10 @@
       "Disposition": "Technical Platform grants read adapter for the exact customer resource; preserve caller checks and wire mapping.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessGrantsService.ListAsync(System.String,System.Guid,System.Boolean,System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
@@ -35,7 +45,10 @@
       "Disposition": "Technical Platform paged grants read adapter; preserve existing scope/permission checks and response mapping.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessGrantsService.ListAllAsync(DKH.Platform.Authorization.ResourceAccess.Models.ListAllGrantsQuery,System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
@@ -44,7 +57,10 @@
       "Disposition": "Technical Platform access-check adapter; preserve customer resource/permission conversion and caller checks.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessChecker.CheckAsync(System.String,System.Guid,DKH.Platform.Authorization.ResourceAccess.ResourceAccessPermissions,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Guid},System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
@@ -53,7 +69,11 @@
       "Disposition": "Technical Platform bulk-grant adapter; preserve exact customer-only selection, authorization and awaited Platform result.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Identity.IPlatformCurrentUser.IsInRole(System.String)": "role-fence",
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessGrantsService.BulkGrantAsync(System.Collections.Generic.IReadOnlyList{DKH.Platform.Authorization.ResourceAccess.Models.GrantCommand},System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService",
@@ -62,7 +82,10 @@
       "Disposition": "Technical Platform bulk-revocation adapter; preserve customer-only selection, authorization and awaited completion.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Authorization.ResourceAccess.IResourceAccessGrantsService.BulkRevokeAsync(System.Collections.Generic.IReadOnlyList{System.Guid},System.Threading.CancellationToken)": "await"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
@@ -71,7 +94,11 @@
       "Disposition": "Technical Platform import fa\u00e7ade: retain profile/format conversion and Platform import port; no owner repository or business decision.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.DownloadToAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.DataExchange.Import.IPlatformImportService.ImportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.String,System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
@@ -80,7 +107,11 @@
       "Disposition": "Technical Platform export fa\u00e7ade: retain profile/data-reader conversion and Platform export port; no owner repository or business decision.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.DataExchange.Export.IPlatformExportService.ExportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.UploadAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
@@ -89,7 +120,12 @@
       "Disposition": "Technical streamed Platform import adapter: preserve bounded temporary-file lifecycle, cancellation and existing import result mapping.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:Grpc.Core.IAsyncStreamReader`1.MoveNext(System.Threading.CancellationToken)": "stream-condition",
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.DownloadToAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.DataExchange.Import.IPlatformImportService.ImportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.String,System.Threading.CancellationToken)": "reply"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
@@ -98,7 +134,12 @@
       "Disposition": "Technical streamed Platform export adapter: preserve existing outbound transfer, cancellation, chunk mapping and temporary-file cleanup.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.DataExchange.Export.IPlatformExportService.ExportAsync(System.String,System.IO.Stream,DKH.Platform.DataExchange.PlatformFileFormat,System.Threading.CancellationToken)": "await",
+        "M:DKH.Platform.Http.Client.IPlatformOutboundTransfer.UploadAsync(System.Uri,System.IO.Stream,System.Threading.CancellationToken)": "await",
+        "M:Grpc.Core.IAsyncStreamWriter`1.WriteAsync(`0)": "stream-write"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
@@ -107,7 +148,12 @@
       "Disposition": "Technical Platform import-validation fa\u00e7ade; preserve format/profile mapping and validation response.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.DataExchange.Import.IPlatformImportProfileStore.GetAsync(System.String,System.Threading.CancellationToken)": "profile",
+        "M:DKH.Platform.DataExchange.IPlatformDataReaderFactory.CreateAsync(System.IO.Stream,DKH.Platform.DataExchange.DataReaderRequest,DKH.Platform.DataExchange.Options.PlatformDataExchangeOptions)": "reader",
+        "M:DKH.Platform.DataExchange.IPlatformDataReader.ReadAsync(System.Threading.CancellationToken)": "stream-read"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.DataExchangeService",
@@ -116,7 +162,10 @@
       "Disposition": "Technical Platform template/profile fa\u00e7ade; preserve existing template mapping with no owner business/storage operation.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "TechnicalCalls": {
+        "M:DKH.Platform.DataExchange.Import.IPlatformImportProfileStore.GetAsync(System.String,System.Threading.CancellationToken)": "profile"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Grpc.Services.CurrentProfileBinding.v2.CurrentProfileBindingGrpcService",
@@ -152,7 +201,12 @@
       "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.InitiateEmailVerificationAsync(System.Guid,System.String,System.String,System.Threading.CancellationToken)",
       "RequestTypes": [],
       "DispatchPath": [],
-      "ControlInputs": []
+      "ControlInputs": [],
+      "ExactRequestMembers": {
+        "storefrontId": "StorefrontId",
+        "userId": "UserId",
+        "requestedEmail": "Email"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
@@ -164,7 +218,13 @@
       "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.VerifyEmailAsync(System.Guid,System.String,System.String,System.String,System.Threading.CancellationToken)",
       "RequestTypes": [],
       "DispatchPath": [],
-      "ControlInputs": []
+      "ControlInputs": [],
+      "ExactRequestMembers": {
+        "storefrontId": "StorefrontId",
+        "userId": "UserId",
+        "requestedEmail": "Email",
+        "code": "Code"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
@@ -176,7 +236,12 @@
       "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.InitiatePhoneVerificationAsync(System.Guid,System.String,System.String,System.Threading.CancellationToken)",
       "RequestTypes": [],
       "DispatchPath": [],
-      "ControlInputs": []
+      "ControlInputs": [],
+      "ExactRequestMembers": {
+        "storefrontId": "StorefrontId",
+        "userId": "UserId",
+        "requestedPhone": "Phone"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Services.ContactVerificationGrpcService",
@@ -188,7 +253,13 @@
       "DispatchMemberId": "M:DKH.CustomerService.Application.ContactVerification.IContactVerificationUseCases.VerifyPhoneAsync(System.Guid,System.String,System.String,System.String,System.Threading.CancellationToken)",
       "RequestTypes": [],
       "DispatchPath": [],
-      "ControlInputs": []
+      "ControlInputs": [],
+      "ExactRequestMembers": {
+        "storefrontId": "StorefrontId",
+        "userId": "UserId",
+        "requestedPhone": "Phone",
+        "code": "Code"
+      }
     },
     {
       "Transport": "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService",
@@ -601,7 +672,8 @@
       "Disposition": "Reserved legacy unsupported operation: preserves its explicit Success=false response and performs no business, provider or persistence effect. This disposition does not implement or accept a suspension feature.",
       "DispatchType": null,
       "DispatchMethod": null,
-      "RequestTypes": []
+      "RequestTypes": [],
+      "ReservedReply": true
     },
     {
       "Transport": "DKH.CustomerService.Api.Services.CustomerCrudGrpcService",
