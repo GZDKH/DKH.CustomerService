@@ -50,6 +50,7 @@ public sealed partial class CustomerTransportBoundaryTests
     [InlineData("request = new VerifyEmailRequest(); return await " + VerificationDispatch + ";", "*binding parameter*")]
     [InlineData("await " + VerificationDispatch + "; return new VerifyEmailResponse();", "*completion/result is discarded*")]
     [InlineData("return (await " + VerificationDispatch + ").Result is not null ? new VerifyEmailResponse() : new VerifyEmailResponse();", "*completion/result is discarded*")]
+    [InlineData("VerifyEmailResponse Adapt(VerifyEmailResponse unused) { _ = unused; return new VerifyEmailResponse(); } return Adapt(await " + VerificationDispatch + ");", "*completion/result is discarded*")]
     [InlineData("Func<Task<VerifyEmailResponse>> unused = () => " + VerificationDispatch + "; _ = unused; await Task.Yield(); return new VerifyEmailResponse();", "*completion/result is discarded*")]
     [InlineData("_ = verification.ToString(); await Task.Yield(); return new VerifyEmailResponse();", "*Required typed dispatch*")]
     public void Verification_dispatch_refuses_substituted_inputs_lifetime_or_discarded_completion(string body, string failure)

@@ -224,6 +224,16 @@ internal static partial class CustomerDispatchBinding
                     continue;
                 }
 
+                if (rpc.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.Services.CustomerAccountGrpcService"
+                    && Walk(argument.Value).OfType<IObjectCreationOperation>().SelectMany(creation => creation.Arguments)
+                        .Any(input => input.Parameter?.Type.ToDisplayString() is
+                                "DKH.CustomerService.Application.CustomerAccounts.CustomerAccountIdentity"
+                                or "DKH.CustomerService.Application.CustomerAccounts.VerifiedCustomerAccountIdentity"
+                            && !FromCaller(input.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))))
+                {
+                    throw new InvalidOperationException("Dispatch replaced the authenticated Customer account identity: " + rpc);
+                }
+
                 if (!requests.Any(request => FromRequest(argument.Value, request, operations,
                         new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
                     && !FromCaller(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
@@ -268,11 +278,14 @@ internal static partial class CustomerDispatchBinding
                 throw new InvalidOperationException("Acknowledged dispatch result binding changed: " + rpc);
             }
 
-            if (!awaited || !ScopedCompletion(call, operations) || (resultType is { IsGenericType: true }
+            if (!awaited || !ScopedCompletion(call, operations) || !CompletesBeforeNormalExit(call, operations[0])
+                || (resultType is { IsGenericType: true }
                 && resultType.TypeArguments.Single().ToDisplayString() != "MediatR.Unit"
                 && !acknowledgement && !(contract.ResultUse == "authorization"
                     ? ReachesAuthorization(call, operations, context, contract.AuthorizationSinkMemberId)
-                    : ReachesReply(call, admittedReplies, operations))))
+                    : contract.ExactRequestMembers is not null
+                        ? ExactVerificationReply(call, operations)
+                        : ReachesReply(call, admittedReplies, operations))))
             {
                 throw new InvalidOperationException("Dispatch completion/result is discarded: " + rpc);
             }
@@ -282,6 +295,27 @@ internal static partial class CustomerDispatchBinding
         }
 
         return [.. evidence];
+    }
+
+    private static bool ExactVerificationReply(IInvocationOperation dispatch, IOperation[] operations)
+    {
+        bool IsExact(IOperation value, HashSet<ISymbol> visited)
+        {
+            value = Unwrap(value);
+            if (value is IAwaitOperation awaitOperation)
+            {
+                return IsExact(awaitOperation.Operation, visited);
+            }
+
+            return ReferenceEquals(value, dispatch)
+                || value is ILocalReferenceOperation local && visited.Add(local.Local)
+                    && LocalValues(local.Local, operations, out var written, out var escapes)
+                    && escapes.Length == 0 && written.Length == 1 && IsExact(written[0], visited);
+        }
+
+        var returns = ValueWalk(operations[0]).OfType<IReturnOperation>().ToArray();
+        return returns.Length != 0 && returns.All(result => result.ReturnedValue is not null
+            && IsExact(result.ReturnedValue, new HashSet<ISymbol>(SymbolEqualityComparer.Default)));
     }
 
     private static bool CallerToken(IOperation value, IParameterSymbol context, IOperation[] operations, HashSet<ISymbol> visited)
@@ -1091,7 +1125,8 @@ internal static partial class CustomerDispatchBinding
         return value.ChildOperations.Any(Derived);
     }
 
-    private static bool NotificationCaller(IOperation value, IParameterSymbol context, IOperation[] operations, HashSet<ISymbol> visited)
+    private static bool NotificationCaller(IOperation value, IParameterSymbol context, IOperation[] operations,
+        HashSet<ISymbol> visited, ILocalSymbol? capturedHttp = null)
     {
         value = Unwrap(value);
         if (value is IInvocationOperation call)
@@ -1100,13 +1135,15 @@ internal static partial class CustomerDispatchBinding
                 && call.TargetMethod.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.NotificationRecipients.NotificationRecipientCaller"
                 && call.TargetMethod.ContainingAssembly.Identity.Name == "DKH.CustomerService.Api"
                 && call.Arguments.Length == 3
-                && CallerHttpContext(call.Arguments[0].Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                && CallerHttpContext(call.Arguments[0].Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+                && (capturedHttp is null || Unwrap(call.Arguments[0].Value) is ILocalReferenceOperation original
+                    && SymbolEqualityComparer.Default.Equals(original.Local, capturedHttp));
         }
 
         return value is ILocalReferenceOperation local && visited.Add(local.Local)
             && LocalValues(local.Local, operations, out var values, out var outCalls) && outCalls.Length == 0
             && values.Length == 1 && values.All(item => NotificationCaller(item, context, operations,
-                new HashSet<ISymbol>(visited, SymbolEqualityComparer.Default)));
+                new HashSet<ISymbol>(visited, SymbolEqualityComparer.Default), capturedHttp));
     }
 
     private static bool ReviewedCallback(IInvocationOperation dispatch, IArgumentOperation callback,
@@ -1146,14 +1183,14 @@ internal static partial class CustomerDispatchBinding
         return returnsFromFence is [{ ReturnedValue: IInvocationOperation guard }]
             && guard.TargetMethod.Name == "RequireCurrent"
             && guard.Instance is not null
-            && NotificationCaller(guard.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
             && CallerToken(guard.Arguments.Single().Value, token, [.. Walk(body)], new HashSet<ISymbol>(SymbolEqualityComparer.Default))
             && body.Operations.FirstOrDefault() is IConditionalOperation refusal
             && refusal.Condition is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, Operand: IInvocationOperation same }
             && same.TargetMethod.Name == "ReferenceEquals" && same.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object
-            && same.Arguments.All(argument => CallerHttpContext(argument.Value, context, operations,
-                new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
-            && Unwrap(same.Arguments[1].Value) is ILocalReferenceOperation
+            && Unwrap(same.Arguments[0].Value) is IInvocationOperation currentHttp
+            && CallerHttpContext(currentHttp, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            && Unwrap(same.Arguments[1].Value) is ILocalReferenceOperation originalHttp
+            && NotificationCaller(guard.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default), originalHttp.Local)
             && ValueWalk(refusal.WhenTrue).OfType<IThrowOperation>().Any();
     }
 

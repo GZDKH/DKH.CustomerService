@@ -171,6 +171,75 @@ public sealed partial class CustomerTransportBoundaryTests
         verify.Should().Throw<InvalidOperationException>().WithMessage("*exact caller cancellation token*MoveNext*");
     }
 
+    [Fact]
+    public void A_technical_helper_cannot_overwrite_its_forwarded_token()
+    {
+        const string transport = "DKH.CustomerService.Api.Grpc.Services.DataExchangeService";
+        const string method = "Import";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var helper = OwnerMember(original, transport, "ImportAsync");
+        var syntax = (MethodDeclarationSyntax)helper.DeclaringSyntaxReferences.Single().GetSyntax();
+        var altered = syntax.WithExpressionBody(null).WithSemicolonToken(default).WithBody(SyntaxFactory.Block(
+            SyntaxFactory.ParseStatement("ct = CancellationToken.None;"),
+            SyntaxFactory.ReturnStatement(syntax.ExpressionBody!.Expression)));
+        var mutated = ReplaceOwnerMethod(original, syntax, altered);
+
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, transport, method), OwnerContract(transport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*exact caller cancellation token*ImportAsync*");
+    }
+
+    [Fact]
+    public void A_technical_revoke_cannot_replace_the_reviewed_grant_id()
+    {
+        const string transport = "DKH.CustomerService.Api.Grpc.Services.CustomerGrantsGrpcService";
+        const string method = "RevokeAccess";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, transport, method);
+        var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
+        var revoke = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(call =>
+            call.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.ValueText == "RevokeAsync");
+        var id = revoke.ArgumentList.Arguments[0].Expression;
+        var mutated = ReplaceOwnerMethod(original, syntax, syntax.ReplaceNode(id, SyntaxFactory.ParseExpression("Guid.Empty")));
+
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, transport, method), OwnerContract(transport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*input or result binding changed*RevokeAsync*");
+    }
+
+    [Fact]
+    public void A_command_cannot_hide_an_actor_substitution_with_other_valid_inputs()
+    {
+        const string transport = "DKH.CustomerService.Api.Services.CustomerAccountGrpcService";
+        const string method = "UpdateCustomerAccount";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, transport, method);
+        var syntax = (MethodDeclarationSyntax)member.DeclaringSyntaxReferences.Single().GetSyntax();
+        var identity = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(call =>
+            call.Expression is IdentifierNameSyntax { Identifier.ValueText: "ResolveIdentity" });
+        var altered = syntax.ReplaceNode(identity, SyntaxFactory.ParseExpression("new CustomerAccountIdentity(\"other-issuer\", \"other-subject\")"));
+        var mutated = ReplaceOwnerMethod(original, syntax, altered);
+
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, transport, method), OwnerContract(transport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*authenticated Customer account identity*");
+    }
+
+    [Fact]
+    public void A_normal_acknowledgement_cannot_bypass_the_required_dispatch()
+    {
+        const string transport = "DKH.CustomerService.Api.Services.CustomerAccountAdminGrpcService";
+        const string method = "DeleteCustomerAccount";
+        var original = CustomerBoundaryCompilation.Current.Compilation;
+        var member = OwnerMember(original, transport, method);
+        var mutated = ReplaceBody(original, member,
+            "if (request.AccountId is null) return new Empty(); await ExecuteAsync(() => mediator.Send(new DeleteAdminCustomerAccountCommand(request.AccountId!.ToGuid()), context.CancellationToken)); return new Empty();");
+
+        Action verify = () => CustomerDispatchBinding.VerifyAll(mutated,
+            OwnerMember(mutated, transport, method), OwnerContract(transport, method));
+        verify.Should().Throw<InvalidOperationException>().WithMessage("*completion/result is discarded*");
+    }
+
     private static IMethodSymbol OwnerMember(CSharpCompilation compilation, string transport, string method)
         => compilation.GetTypeByMetadataName(transport)!.GetMembers(method).OfType<IMethodSymbol>().Single();
 

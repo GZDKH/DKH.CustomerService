@@ -43,15 +43,14 @@ internal static partial class CustomerDispatchBinding
             }
 
             var token = call.Arguments.SingleOrDefault(argument => argument.Parameter?.Type.ToDisplayString() == "System.Threading.CancellationToken");
-            if (token is not null && !CallerToken(item.Context.ResolveValue(token.Value), context, operations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+            if (token is not null && !TechnicalCallerToken(item, context))
             {
                 throw new InvalidOperationException("Technical effect lost the exact caller cancellation token: " + member);
             }
 
             var transportCall = item.ForwardingCalls.FirstOrDefault() ?? call;
             if (!TechnicalResultBound(item, transportCall, resultUse, rpc, operations)
-                || !TechnicalInputsBound(call))
+                || !TechnicalInputsBound(call, rpc, operations))
             {
                 throw new InvalidOperationException("Technical effect input or result binding changed: " + member);
             }
@@ -73,16 +72,64 @@ internal static partial class CustomerDispatchBinding
             || owner == "DKH.Platform.Identity.IPlatformCurrentUser" && method.Name == "IsInRole";
     }
 
-    private static bool TechnicalInputsBound(IInvocationOperation call)
-        => call.TargetMethod.Name switch
+    private static bool TechnicalCallerToken(CustomerDispatchInventory.Located item, IParameterSymbol context)
+    {
+        foreach (var call in item.ForwardingCalls.Append(item.Call))
         {
-            "ImportAsync" or "CheckAsync" => call.Arguments.Single(argument => argument.Parameter?.Ordinal == 3)
-                .Value.ConstantValue is { HasValue: true, Value: null },
-            "IsInRole" => Unwrap(call.Arguments.Single().Value) is IFieldReferenceOperation field
+            var token = call.Arguments.SingleOrDefault(argument => argument.Parameter?.Type.ToDisplayString() == "System.Threading.CancellationToken");
+            IOperation root = call;
+            while (root.Parent is { } parent)
+            {
+                root = parent;
+            }
+
+            IOperation[] operations = [.. Walk(root)];
+            if (token?.Parameter is null || ParameterEscapes(context, operations)
+                || !CallerToken(token.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+            {
+                return false;
+            }
+
+            context = token.Parameter;
+        }
+
+        return true;
+    }
+
+    private static bool TechnicalInputsBound(IInvocationOperation call, IMethodSymbol rpc, IOperation[] operations)
+    {
+        IOperation Input(int index) => Unwrap(call.Arguments.Single(argument => argument.Parameter?.Ordinal == index).Value);
+        bool ExactRequestProperty(int index, string member)
+        {
+            var value = Input(index);
+            if (value is IInvocationOperation conversion && conversion.TargetMethod.Name == "ToGuid"
+                && conversion.TargetMethod.ContainingType.ToDisplayString() == "DKH.Platform.Grpc.Common.Types.GuidValue"
+                && conversion.Instance is not null)
+            {
+                value = Unwrap(conversion.Instance);
+            }
+
+            return value is IPropertyReferenceOperation { Instance: IParameterReferenceOperation reference } property
+                && property.Property.Name == member
+                && SymbolEqualityComparer.Default.Equals(reference.Parameter, rpc.Parameters[0]);
+        }
+
+        return call.TargetMethod.Name switch
+        {
+            "ImportAsync" => Input(3).ConstantValue is { HasValue: true, Value: null },
+            "CheckAsync" => ExactRequestProperty(0, "ResourceType") && ExactRequestProperty(1, "ResourceId")
+                && ExactRequestProperty(2, "Permission") && Input(3).ConstantValue is { HasValue: true, Value: null },
+            "ListAsync" => ExactRequestProperty(0, "ResourceType") && ExactRequestProperty(1, "ResourceId")
+                && ExactRequestProperty(2, "IncludeExpired"),
+            "RevokeAsync" => ExactRequestProperty(0, "GrantId"),
+            "GrantAsync" or "ListAllAsync" or "BulkGrantAsync" or "BulkRevokeAsync" =>
+                FromRequest(Input(0), rpc.Parameters[0], operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)),
+            "IsInRole" => Input(0) is IFieldReferenceOperation field
                 && field.Field.Name == "SuperAdminRole"
                 && field.Field.ContainingType.Name == "ResourceAccessConstants",
             _ => true,
         };
+    }
 
     private static bool TechnicalResultBound(CustomerDispatchInventory.Located item, IInvocationOperation transportCall,
         string resultUse, IMethodSymbol rpc, IOperation[] operations)
