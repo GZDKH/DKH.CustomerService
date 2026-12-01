@@ -14,23 +14,23 @@
     "DKH.CustomerService.Application/CustomerAccounts/CustomerStorefrontMembership.cs": "dbc557fceab213b474bd272cb4f76682e8e109c3",
     "DKH.CustomerService.Application/DeliveryContacts/DeliveryContactInputs.cs": "b197cecd9ce8367d5f4d9e6d9a288c9096c2d9a7",
     "DKH.CustomerService.Application/NotificationRecipients/NotificationRecipientIdentity.cs": "662117688a5b16c7ee0cf9b3a99fcbe7c447c8e9",
-    "openspec/changes/enforce-customer-transport-boundaries/evidence/compiler-owner-authoring.json": "ae01c7411d03386aebb95b70acdae2f19ad883cc",
+    "openspec/changes/enforce-customer-transport-boundaries/evidence/compiler-owner-authoring.json": "9c83e26e9c3b0f8c6c8ec823ac876957ba2cfb19",
     "openspec/changes/enforce-customer-transport-boundaries/evidence/complete-runtime-authoring.json": "608960c2e37c14cbb7e88761800469b265e83e93",
     "openspec/changes/enforce-customer-transport-boundaries/evidence/runtime-authoring.json": "21b783353bffe98ecb6495df28d272c28bb381ef",
     "tests/DKH.CustomerService.Application.Tests/ContactVerificationUseCasesTests.cs": "22615d63e72b6cbac43ccddf3dc7c9718776a21a",
     "tests/DKH.CustomerService.Application.Tests/CustomerStorefrontMembershipTests.cs": "59e2d0902984da8be742dc4682d14f8b96854c0d",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryContract.cs": "36b67ff98f150aa9c5373f85e0b16690efd3fa0a",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerBoundaryOperation.cs": "6e5983d33aa5f5ef108010eedb89edf41eb39694",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerContactBoundaryControlTests.cs": "a42b81b8918c67adab4f9e5032c9a729e6655e66",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.Technical.cs": "96cca8c145f59a962b378108c1a6628fe7ec56a9",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.cs": "6247a23b5affdac3e527c13f31146ad1ae80636b",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerForwardingControlTests.cs": "95757d66835d06c56de18a9f555c50bc366d2743",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerContactBoundaryControlTests.cs": "95f2f626c5885dc852266461e1a0ada99d324970",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.Technical.cs": "fbe74f924726ddb3d248b3bdcaceb601e9dbb2e7",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.cs": "7f2bda2289a873eac68b36d165fdb5c788a69a1a",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerForwardingControlTests.cs": "ce73024ad88da883dd7e3413f22a68a3b26a81f9",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerTransportBoundaryTests.cs": "7073df9680a6e8fe791bf29fa822640545322e86",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/CompilerCommonPackageInputAdmission.cs.txt": "6517b6f59a6fa60bb02c586578f338df40603d0f",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/ProductionBoundaryKernel.cs.txt": "ded243555c60ce2f621ebcccc156105dec969862",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/SemanticCompilationFixture.cs.txt": "fac13e63a1dcc19e204450e3557cc4ee117890d6",
     "tests/DKH.CustomerService.IntegrationTests/Architecture/Engine/engine-binding.json": "bc00351aba31dfb0774101620129074cd0b8deea",
-    "tests/DKH.CustomerService.IntegrationTests/Architecture/customer-boundaries.json": "727c95e92f6bd95367122aa77488dbdba87de18a",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/customer-boundaries.json": "d8346bb00a181513406ae0fdc93445b795ed6655",
     "tests/DKH.CustomerService.IntegrationTests/Integration/Grpc/ContactVerificationPersistenceTests.cs": "546e390530af30cb09cb72c4437b091950676693"
   },
   "checks": [
@@ -40,7 +40,7 @@
     },
     {
       "result": "passed",
-      "evidence": "Compared the publisher manifest and all three test-private engine files with AgentRules immutable publication 2a6b48d52dc278db8f19a6e46cfbdecb30e8f4ca. Customer pins the verified manifest and engine bytes. Current focused compiler evidence records 39 passing cases and all 88 operations, including actor, exact-field, forwarded-token, callback, direct-reply, normal-exit and helper refusals."
+      "evidence": "Compared the publisher manifest and all three test-private engine files with AgentRules immutable publication 2a6b48d52dc278db8f19a6e46cfbdecb30e8f4ca. Customer pins the verified manifest and engine bytes. Current focused compiler evidence records 43 passing cases and all 88 operations, including actor, exact-field, forwarded-token, callback, direct and mapped reply, mandatory effect and helper refusals."
     },
     {
       "result": "passed",
