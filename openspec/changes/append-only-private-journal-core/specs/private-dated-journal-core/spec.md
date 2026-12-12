@@ -67,9 +67,9 @@ Each accepted edit, mapping or deletion MUST append the next unique revision and
 
 Create and Update MUST atomically persist the entry/header, complete new revision and ordinary mutation receipt. Receipts MUST be uniquely scoped to account, operation and idempotency key and remain replayable for 24 hours. Matching canonical request identity MUST return the original stable result; differing content MUST return conflict. Update, Delete and Map MUST require expected revision.
 
-#### Scenario: A mutation succeeds, conflicts or is retried
+#### Scenario: Concurrent mutations preserve the saved version and the losing draft
 
-- **WHEN** a mutation succeeds, conflicts or is retried
+- **WHEN** concurrent mutations contend on an expected revision
 - **THEN** A concurrent CAS loser MUST receive conflict without changing the saved version or mutating the caller's draft.
 
 #### Scenario: Timeout retry and body mismatch
@@ -84,9 +84,9 @@ Create and Update MUST atomically persist the entry/header, complete new revisio
 
 All mutations and entry, history, unknown and receipt access MUST use the independently resolved canonical account and current account lifecycle status. Browser identifiers MUST NOT establish ownership. Service credentials alone MUST NOT grant personal access. Foreign and missing personal resources MUST have the same NotFound response; blocked/deleted accounts MUST be denied, including cached receipt replay.
 
-#### Scenario: An owner reads or changes a record during its lifecycle
+#### Scenario: List, current and history access exclude deleted entries throughout retention
 
-- **WHEN** an owner reads or changes a record during its lifecycle
+- **WHEN** current, list or history access is evaluated or immutable revisions are retained for the purpose-limited purge path
 - **THEN** Ordinary current, list and history reads MUST exclude deleted entries. Retaining immutable revisions for the purpose-limited purge path MUST NOT expose deleted private bodies as reversible trash. Owner list and history pages SHALL default to 25 with a maximum of 100.
 
 #### Scenario: Deleted entry denies historical serving

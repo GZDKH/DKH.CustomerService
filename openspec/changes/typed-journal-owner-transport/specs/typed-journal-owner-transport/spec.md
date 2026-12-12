@@ -25,9 +25,9 @@ Every journal RPC SHALL independently resolve canonical ownership from the authe
 
 Creation and Copy SHALL obtain origin from verified forwarding provenance bound to the authenticated personal principal and trusted storefront context. A raw origin field/header, first parsed UUID or browser client identifier MUST NOT establish this authority. Missing, duplicate, conflicting or unverifiable context SHALL fail closed before mutation.
 
-#### Scenario: Record creation retains validated provenance and the accepted-producer gate
+#### Scenario: Creation and Copy require trusted provenance and an accepted producer
 
-- **WHEN** an authenticated caller attempts to create a typed record
+- **WHEN** an authenticated caller attempts Creation or Copy through the typed journal service
 - **THEN** Invalid/conflicting declared context SHALL return InvalidArgument, invalid provenance PermissionDenied and an unavailable required producer FailedPrecondition. Creation MUST remain unavailable until the producer is accepted.
 
 #### Scenario: Existing record operations authorize the owner independently of current Catalog visibility
@@ -43,9 +43,9 @@ Creation and Copy SHALL obtain origin from verified forwarding provenance bound 
 
 The service SHALL preserve calendar OccurredDate, DateOnly or LocalTime precision, nullable score, local time/IANA zone and chosen nullable UtcOffsetMinutes. DateOnly MUST have null time/zone/offset; LocalTime MUST retain either valid selected ambiguous-DST offset and exact supported time precision. Numeric observations SHALL use exact finite decimal18,6 string semantics with explicit typed presence; missing, zero and false MUST remain distinct.
 
-#### Scenario: An occurrence and its typed values are stored or retrieved
+#### Scenario: Occurrence validation precedes persistence and preserves the occurrence date
 
-- **WHEN** an occurrence and its typed values are stored or retrieved
+- **WHEN** an occurrence or typed value is submitted, validated, stored or read, including invalid input
 - **THEN** Invalid precision, DST gaps, score0/6, type/unit/option/row or content bounds SHALL return InvalidArgument without partial persistence. Audit timestamps MUST NOT replace occurrence date.
 
 #### Scenario: Nullable date-only roundtrip
@@ -91,9 +91,9 @@ List and history SHALL use opaque authenticated cursors bound to protocol/schema
 
 Copy SHALL select an ordinarily readable owned immutable source revision and an explicitly confirmed occurrence. It MUST NOT inherit publication intent/consent or create public votes. Within the accepted24-hour receipt lifetime, matching retries SHALL bind source entry/revision, chosen occurrence, trusted creation origin and explicit copy options to the original operation result, without re-reading source private content or creating another destination.
 
-#### Scenario: A client copies a selected source
+#### Scenario: Copy enforces source identity on first attempts and retries
 
-- **WHEN** a client copies a selected source
+- **WHEN** a Copy is requested or retried, or its key is reused across methods, including when the source is missing, deleted or foreign
 - **THEN** Cross-method key reuse or changed source/date/options SHALL conflict with Aborted. A fresh copy of deleted/foreign/missing source SHALL return NotFound. Product retention requires authoritative target validation; an owner-confirmed unknown fallback SHALL create only a private unknown target.
 
 #### Scenario: Source changes after completed copy
@@ -108,9 +108,9 @@ Copy SHALL select an ordinarily readable owned immutable source revision and an 
 
 Within the accepted24-hour receipt lifetime, matching Create/Update/Copy retries SHALL return the original saved entry/revision and body from that committed immutable revision, independently of later edits. They SHALL recheck destination owner/lifecycle/deletion before serving a body. A deleted destination SHALL return NotFound without materializing its retained private body; the internal receipt remains unchanged.
 
-#### Scenario: An exact Delete retry returns Empty without disclosing history
+#### Scenario: An exact Delete retry requires lifecycle validation before replay
 
-- **WHEN** the caller retries a matching unexpired Delete after lifecycle validation
+- **WHEN** a caller retries a matching unexpired Delete
 - **THEN** Matching unexpired Delete retries SHALL replay Empty after lifecycle validation without exposing history.
 
 #### Scenario: Conflicting mutation input aborts without partial effects
