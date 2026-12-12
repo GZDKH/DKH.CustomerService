@@ -58,7 +58,7 @@ public sealed partial class CustomerTransportBoundaryTests
             DeclarationId = item.Method.GetDocumentationCommentId(),
             ReplyType = item.Method.ReturnType.ToDisplayString(),
             CandidateBindings = CustomerDispatchInventory.Discover(compilation, item.Method),
-            Calls = SourceCalls(compilation, item.Method, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            Calls = SourceCalls(compilation, item.Method, [with(SymbolEqualityComparer.Default)])
                 .Select(call => new
                 {
                     Member = call.TargetMethod.OriginalDefinition.GetDocumentationCommentId(),

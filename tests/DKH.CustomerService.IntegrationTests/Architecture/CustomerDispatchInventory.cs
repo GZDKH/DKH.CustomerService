@@ -59,7 +59,7 @@ internal static class CustomerDispatchInventory
 
     internal static IEnumerable<Located> Locate(CSharpCompilation compilation, IMethodSymbol rpc, IOperation? root = null)
         => Calls(compilation, rpc, [], [], new CustomerDispatchContext(), [],
-            new HashSet<ISymbol>(SymbolEqualityComparer.Default), root);
+            [with(SymbolEqualityComparer.Default)], root);
 
     private static IEnumerable<Located> Calls(CSharpCompilation compilation, IMethodSymbol member,
         string[] path, string[] inheritedControls, CustomerDispatchContext context,

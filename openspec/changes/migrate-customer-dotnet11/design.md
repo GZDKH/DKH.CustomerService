@@ -1,0 +1,15 @@
+## Context
+
+Server and test projects can move together. Existing client consumers require .NET 10. CustomerTransportBoundaryTests verifies the immutable engine manifest and all member hashes before producing evidence.
+
+## Goals / Non-Goals
+
+Pin the SDK and images, preserve tenant boundaries and separate deletion, anonymization and export contracts. No changes to APIs, events, database schema, or engine admission rules.
+
+## Decisions
+
+Keep Contracts 1.13.0 on net10.0 with C# 14, EF Core and local CLI 10.0.15, Npgsql provider 10.0.4, Platform dependencies and registrations. Preserve ReadyToRun, gRPC port 5010 and the non-root runtime. Use the Infrastructure template and temporary restore helper for each locked package cache mount. Retain both required integration artifacts.
+
+## Risks / Trade-offs
+
+The accepted engine from CommerceNetworkService 98bd8279 reads net10.0 assets and admits Common through 1.2.5. The current project graph uses Common 1.5.0. Commerce !337 covers SearchWorker. Customer requires explicit canonical support for its own inputs and a new admitted manifest from AgentRules. Keep all checks mandatory and the MR in Draft while any evidence is missing. Roll back by restoring the previous image.

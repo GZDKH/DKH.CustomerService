@@ -198,7 +198,7 @@ internal static partial class CustomerDispatchBinding
             }
 
             var token = call.Arguments.SingleOrDefault(argument => argument.Parameter?.Type.ToDisplayString() == "System.Threading.CancellationToken");
-            if (token is null || !CallerToken(token.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+            if (token is null || !CallerToken(token.Value, context, operations, [with(SymbolEqualityComparer.Default)]))
             {
                 throw new InvalidOperationException("Dispatch lost the exact caller cancellation token: " + rpc);
             }
@@ -229,17 +229,17 @@ internal static partial class CustomerDispatchBinding
                         .SelectMany(creation => creation.Arguments)).Any(input => input.Parameter?.Type.ToDisplayString() is
                             "DKH.CustomerService.Application.CustomerAccounts.CustomerAccountIdentity"
                             or "DKH.CustomerService.Application.CustomerAccounts.VerifiedCustomerAccountIdentity"
-                        && !ExactAccountActor(input.Value, rpc, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))))
+                        && !ExactAccountActor(input.Value, rpc, context, operations, [with(SymbolEqualityComparer.Default)])))
                 {
                     throw new InvalidOperationException("Dispatch replaced the authenticated Customer account identity: " + rpc);
                 }
 
                 if (!requests.Any(request => FromRequest(argument.Value, request, operations,
-                        new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
-                    && !FromCaller(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+                        [with(SymbolEqualityComparer.Default)]))
+                    && !FromCaller(argument.Value, context, operations, [with(SymbolEqualityComparer.Default)])
                     && !TrustedCallbackInput(argument.Value, context, operations)
                     && !(argument.Parameter?.Name == "storefrontId" && argument.Parameter.Type.ToDisplayString() == "System.Guid"
-                        && StorefrontInput(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                        && StorefrontInput(argument.Value, context, operations, [with(SymbolEqualityComparer.Default)]))
                     && !(contract.ControlInputs ?? []).Contains(ControlInput(call, argument), StringComparer.Ordinal))
                 {
                     throw new InvalidOperationException("Dispatch replaced a caller request input (" + argument.Parameter?.Name + "): " + rpc);
@@ -330,7 +330,7 @@ internal static partial class CustomerDispatchBinding
 
         var returns = ValueWalk(operations[0]).OfType<IReturnOperation>().ToArray();
         return returns.Length != 0 && returns.All(result => result.ReturnedValue is not null
-            && IsExact(result.ReturnedValue, new HashSet<ISymbol>(SymbolEqualityComparer.Default)));
+            && IsExact(result.ReturnedValue, [with(SymbolEqualityComparer.Default)]));
     }
 
     private static bool ExactAccountActor(IOperation value, IMethodSymbol rpc, IParameterSymbol context,
@@ -342,7 +342,7 @@ internal static partial class CustomerDispatchBinding
             && SymbolEqualityComparer.Default.Equals(resolver.TargetMethod.ContainingType, rpc.ContainingType))
         {
             return IsCallerContext(resolver.Arguments[0].Value, context, operations,
-                new HashSet<ISymbol>(SymbolEqualityComparer.Default)) && FromCaller(resolver, context, operations, visited);
+                [with(SymbolEqualityComparer.Default)]) && FromCaller(resolver, context, operations, visited);
         }
 
         return value is ILocalReferenceOperation local && visited.Add(local.Local)
@@ -405,8 +405,8 @@ internal static partial class CustomerDispatchBinding
             return false;
         }
 
-        bool Caller(IOperation input) => CallerToken(input, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
-        bool Abort(IOperation input) => RequestAbort(input, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+        bool Caller(IOperation input) => CallerToken(input, context, operations, [with(SymbolEqualityComparer.Default)]);
+        bool Abort(IOperation input) => RequestAbort(input, context, operations, [with(SymbolEqualityComparer.Default)]);
         if (!(Caller(factory.Arguments[0].Value) && Abort(factory.Arguments[1].Value)
             || Abort(factory.Arguments[0].Value) && Caller(factory.Arguments[1].Value)))
         {
@@ -439,7 +439,7 @@ internal static partial class CustomerDispatchBinding
                 return false;
             }
 
-            return CallerHttpContext(property.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+            return CallerHttpContext(property.Instance, context, operations, [with(SymbolEqualityComparer.Default)]);
         }
 
         return value is ILocalReferenceOperation local && visited.Add(local.Local)
@@ -455,9 +455,9 @@ internal static partial class CustomerDispatchBinding
             && call.TargetMethod.ContainingAssembly.Identity.Name == "Grpc.AspNetCore.Server")
         {
             return call.Arguments.Any(argument => IsCallerContext(argument.Value, context, operations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                    [with(SymbolEqualityComparer.Default)]))
                 || call.Instance is not null && IsCallerContext(call.Instance, context, operations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                    [with(SymbolEqualityComparer.Default)]);
         }
 
         return value is ILocalReferenceOperation local && visited.Add(local.Local)
@@ -585,7 +585,7 @@ internal static partial class CustomerDispatchBinding
 
         var compilation = root.SemanticModel!.Compilation;
         if (!CallbackReturned(compilation, candidate.TargetMethod, parameter,
-                new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                [with(SymbolEqualityComparer.Default)]))
         {
             return false;
         }
@@ -689,7 +689,7 @@ internal static partial class CustomerDispatchBinding
                 if (call.TargetMethod.ContainingAssembly.Identity.Name == "DKH.CustomerService.Api")
                 {
                     return MapperReturnsInput(call, input => SuppliesReply(input, includeCalls),
-                        new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                        [with(SymbolEqualityComparer.Default)]);
                 }
             }
 
@@ -853,7 +853,7 @@ internal static partial class CustomerDispatchBinding
 
         var returns = operations.OfType<IReturnOperation>().ToArray();
         return returns.Length != 0 && returns.All(result => result.ReturnedValue is not null
-            && Maps(result.ReturnedValue, new HashSet<ISymbol>(SymbolEqualityComparer.Default)));
+            && Maps(result.ReturnedValue, [with(SymbolEqualityComparer.Default)]));
     }
 
     private static IEnumerable<IOperation> ValueWalk(IOperation root)
@@ -937,7 +937,7 @@ internal static partial class CustomerDispatchBinding
             && permission is IFieldReferenceOperation field
             && field.Field.GetDocumentationCommentId() == "F:DKH.Platform.Authorization.ResourceAccess.ResourceAccessPermissions.Update"
             && AwaitedOrReturned(sink) && ScopedCompletion(sink, operations)
-            && CallerToken(token.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            && CallerToken(token.Value, context, operations, [with(SymbolEqualityComparer.Default)])
             && ReachesScopedReturn(dispatch, [dispatch], operations, operations[0], operations[0], id);
     }
 
@@ -968,21 +968,21 @@ internal static partial class CustomerDispatchBinding
         {
             if (argument.Parameter?.Type.ToDisplayString() == "Grpc.Core.ServerCallContext")
             {
-                if (!IsCallerContext(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                if (!IsCallerContext(argument.Value, context, operations, [with(SymbolEqualityComparer.Default)]))
                 {
                     throw new InvalidOperationException("Transport helper replaced the caller context.");
                 }
             }
             else if (argument.Parameter?.Type.ToDisplayString() == "System.Threading.CancellationToken")
             {
-                if (!CallerToken(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                if (!CallerToken(argument.Value, context, operations, [with(SymbolEqualityComparer.Default)]))
                 {
                     throw new InvalidOperationException("Transport helper replaced the caller cancellation token.");
                 }
             }
             else if (argument.Parameter?.Type.TypeKind != TypeKind.Delegate
-                && !inputs.Any(input => FromRequest(argument.Value, input, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
-                && !FromCaller(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+                && !inputs.Any(input => FromRequest(argument.Value, input, operations, [with(SymbolEqualityComparer.Default)]))
+                && !FromCaller(argument.Value, context, operations, [with(SymbolEqualityComparer.Default)])
                 && !(contract.ControlInputs ?? []).Contains(ControlInput(matches.Single(), argument), StringComparer.Ordinal))
             {
                 throw new InvalidOperationException("Transport helper replaced a caller request input (" + argument.Parameter?.Name + ": " + argument.Value.Syntax + ").");
@@ -1027,7 +1027,7 @@ internal static partial class CustomerDispatchBinding
     }
 
     private static bool FromCaller(IOperation value, IParameterSymbol context, IOperation[] operations, HashSet<ISymbol> visited)
-        => CallerDerived(value, context, operations, visited, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+        => CallerDerived(value, context, operations, visited, [with(SymbolEqualityComparer.Default)]);
 
     private static bool CallerDerived(IOperation value, IParameterSymbol context, IOperation[] operations,
         HashSet<ISymbol> visited, HashSet<ISymbol> trustedParameters)
@@ -1045,7 +1045,7 @@ internal static partial class CustomerDispatchBinding
                 && property.Property.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.NotificationRecipients.NotificationRecipientCaller"
                 && property.Property.ContainingAssembly.Identity.Name == "DKH.CustomerService.Api"
                 && property.Instance is not null
-                && NotificationCaller(property.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                && NotificationCaller(property.Instance, context, operations, [with(SymbolEqualityComparer.Default)]))
             {
                 return true;
             }
@@ -1063,9 +1063,9 @@ internal static partial class CustomerDispatchBinding
                 && httpContext.TargetMethod.Name == "GetHttpContext"
                 && httpContext.TargetMethod.ContainingAssembly.Identity.Name == "Grpc.AspNetCore.Server"
                 && (httpContext.Arguments.Any(argument => IsCallerContext(argument.Value, context, operations,
-                        new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                        [with(SymbolEqualityComparer.Default)]))
                     || httpContext.Instance is not null && IsCallerContext(httpContext.Instance, context, operations,
-                        new HashSet<ISymbol>(SymbolEqualityComparer.Default))))
+                        [with(SymbolEqualityComparer.Default)])))
             {
                 return true;
             }
@@ -1084,7 +1084,7 @@ internal static partial class CustomerDispatchBinding
             if (call.TargetMethod.IsStatic && call.TargetMethod.Name == "Require"
                 && call.TargetMethod.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.Journal.CustomerJournalPrincipal"
                 && call.Arguments.Length == 2
-                && CallerHttpContext(call.Arguments[0].Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                && CallerHttpContext(call.Arguments[0].Value, context, operations, [with(SymbolEqualityComparer.Default)]))
             {
                 return true;
             }
@@ -1099,7 +1099,7 @@ internal static partial class CustomerDispatchBinding
                 .Select(argument => (ISymbol)argument.Parameter!.OriginalDefinition)
                 .ToHashSet(SymbolEqualityComparer.Default);
             var forwardedContext = call.Arguments.Where(argument => argument.Parameter?.Type.ToDisplayString() == "Grpc.Core.ServerCallContext"
-                    && IsCallerContext(argument.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                    && IsCallerContext(argument.Value, context, operations, [with(SymbolEqualityComparer.Default)]))
                 .Select(argument => argument.Parameter!).SingleOrDefault();
             if (seeds.Count == 0 && forwardedContext is null)
             {
@@ -1168,7 +1168,7 @@ internal static partial class CustomerDispatchBinding
             if (property.Property.Name == "RequestHeaders" && property.Instance is not null
                 && property.Property.ContainingType.ToDisplayString() == "Grpc.Core.ServerCallContext")
             {
-                return IsCallerContext(property.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                return IsCallerContext(property.Instance, context, operations, [with(SymbolEqualityComparer.Default)]);
             }
         }
 
@@ -1201,7 +1201,7 @@ internal static partial class CustomerDispatchBinding
         {
             var forwarded = call.Arguments.SingleOrDefault(argument => argument.Parameter?.Type.ToDisplayString() == "Grpc.Core.ServerCallContext");
             if (forwarded is null || !IsCallerContext(forwarded.Value, context, operations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default)) || !visited.Add(call.TargetMethod.OriginalDefinition)
+                    [with(SymbolEqualityComparer.Default)]) || !visited.Add(call.TargetMethod.OriginalDefinition)
                 || call.TargetMethod.DeclaringSyntaxReferences.Length != 1)
             {
                 return false;
@@ -1228,7 +1228,7 @@ internal static partial class CustomerDispatchBinding
                 && call.TargetMethod.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.NotificationRecipients.NotificationRecipientCaller"
                 && call.TargetMethod.ContainingAssembly.Identity.Name == "DKH.CustomerService.Api"
                 && call.Arguments.Length == 3
-                && CallerHttpContext(call.Arguments[0].Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+                && CallerHttpContext(call.Arguments[0].Value, context, operations, [with(SymbolEqualityComparer.Default)])
                 && (capturedHttp is null || Unwrap(call.Arguments[0].Value) is ILocalReferenceOperation original
                     && SymbolEqualityComparer.Default.Equals(original.Local, capturedHttp));
         }
@@ -1256,7 +1256,7 @@ internal static partial class CustomerDispatchBinding
                 && resolver.TargetMethod.Name == "RequireStorefrontId"
                 && resolver.TargetMethod.ContainingType.ToDisplayString() == "DKH.CustomerService.Api.Services.CustomerAccountGrpcService"
                 && IsCallerContext(resolver.Arguments.Single().Value, context, operations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                    [with(SymbolEqualityComparer.Default)]);
         }
 
         if (owner != "DKH.CustomerService.Application.NotificationRecipients.CurrentNotificationRecipient"
@@ -1276,14 +1276,14 @@ internal static partial class CustomerDispatchBinding
         return returnsFromFence is [{ ReturnedValue: IInvocationOperation guard }]
             && guard.TargetMethod.Name == "RequireCurrent"
             && guard.Instance is not null
-            && CallerToken(guard.Arguments.Single().Value, token, [.. Walk(body)], new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            && CallerToken(guard.Arguments.Single().Value, token, [.. Walk(body)], [with(SymbolEqualityComparer.Default)])
             && body.Operations.FirstOrDefault() is IConditionalOperation refusal
             && refusal.Condition is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, Operand: IInvocationOperation same }
             && same.TargetMethod.Name == "ReferenceEquals" && same.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object
             && Unwrap(same.Arguments[0].Value) is IInvocationOperation currentHttp
-            && CallerHttpContext(currentHttp, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default))
+            && CallerHttpContext(currentHttp, context, operations, [with(SymbolEqualityComparer.Default)])
             && Unwrap(same.Arguments[1].Value) is ILocalReferenceOperation originalHttp
-            && NotificationCaller(guard.Instance, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default), originalHttp.Local)
+            && NotificationCaller(guard.Instance, context, operations, [with(SymbolEqualityComparer.Default)], originalHttp.Local)
             && ValueWalk(refusal.WhenTrue).OfType<IThrowOperation>().Any();
     }
 
@@ -1300,7 +1300,7 @@ internal static partial class CustomerDispatchBinding
 
             var actualContext = wrapper!.Arguments.SingleOrDefault(argument => argument.Parameter?.Type.ToDisplayString() == "Grpc.Core.ServerCallContext");
             if (actualContext is null || !IsCallerContext(actualContext.Value, context, operations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                    [with(SymbolEqualityComparer.Default)]))
             {
                 continue;
             }
@@ -1315,7 +1315,7 @@ internal static partial class CustomerDispatchBinding
             var helperContext = wrapper.TargetMethod.Parameters.Single(input => input.Type.ToDisplayString() == "Grpc.Core.ServerCallContext");
             if (parameter.Parameter.Ordinal < invocation.Arguments.Length
                 && FromCaller(invocation.Arguments[parameter.Parameter.Ordinal].Value, helperContext, helperOperations,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                    [with(SymbolEqualityComparer.Default)]))
             {
                 return true;
             }

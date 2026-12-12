@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "method": "focused-review",
+  "result": "passed",
+  "capability_unavailable": true,
+  "base_sha": "03990c3c74138a026f79c07964c2755dc88a85f8",
+  "reviewed_blobs": {
+    ".config/dotnet-tools.json": "dd4b789f817621d10183b63b61db3908d0cc7073",
+    ".docker-scripts/configure-nuget-restore.sh": "c98b47400f065aa707668e667f6302d087355898",
+    ".docker-scripts/configure-nuget-sources.sh": "95b13dd53d12a3bfa24a233decd1abf5db63a29f",
+    ".gitlab-ci.yml": "c1588cb2d4f01c24f173bc377917013efea37ce8",
+    "DKH.CustomerService.Api/DKH.CustomerService.Api.csproj": "115415aa024202e5e627c6cb265f89e9bfbcc5f9",
+    "DKH.CustomerService.Api/Dockerfile": "e8c1e4d2c06b45795daa5af378a38aaa9fa5cf73",
+    "DKH.CustomerService.Application/CustomerProfiles/DataExchange/CustomerDataImportHandler.cs": "1f56271e98804b9b5375c79a6f4a25399ffb3cd0",
+    "DKH.CustomerService.Application/DKH.CustomerService.Application.csproj": "76e14cc3b678fd3b095c8f64e5777be870165fa5",
+    "DKH.CustomerService.Domain/Authorization/CustomerAccessGrantEntity.cs": "8883e37032cff6239c0a5cbc297bd01663fe6d32",
+    "DKH.CustomerService.Domain/DKH.CustomerService.Domain.csproj": "7edbcf3d63b3811ec24da8241f001470e4e3d16b",
+    "DKH.CustomerService.Infrastructure/DKH.CustomerService.Infrastructure.csproj": "601eeebc433434c1c160c2e9ce2386cbfe16b33f",
+    "Directory.Build.props": "9f4ea94ea48297c6b73efb0f744074a2eb137212",
+    "Directory.Packages.props": "9fdef1eeb7d001a0d7bd70b5dd5fe66f858e5fff",
+    "global.json": "d29fad2f2ecdb67c8811fa1af889424b15456a1f",
+    "project.props": "7ca957ae00f34576de63b96e82fd9a64f90c078f",
+    "tests/DKH.CustomerService.Application.Tests/CustomerAccessGrantEntityTests.cs": "ee527af490eebb01ee60616fd307b5557af8842b",
+    "tests/DKH.CustomerService.Application.Tests/CustomerAccountMetricsTests.cs": "b4afadfaa3c6f1e958d5aef1fea45ab19276ffea",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.Technical.cs": "63804044155e84b7e6baec7ccfc818154298f5b8",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchBinding.cs": "5a755ceffc71122266dcabb62ee1cabe87d66b12",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchContext.cs": "0bd593768995b3d9df70a4011445336fa36efb88",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerDispatchInventory.cs": "d3f3d4c08e594e1d14994ae95fd74e564f450120",
+    "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerTransportBoundaryTests.cs": "8a9aa320ba2346bde840eb77a727e4cb949ce97a"
+  },
+  "checks": [
+    {
+      "result": "passed",
+      "evidence": "openspec/changes/migrate-customer-dotnet11/verification.md — Five grant cases, seven metrics cases and two privacy cases passed. Existing comparers and production authorization checks remain intact."
+    },
+    {
+      "result": "passed",
+      "evidence": "openspec/changes/migrate-customer-dotnet11/verification.md — Both locked restore mounts use the Infrastructure temporary authentication helper. Static inspection confirmed secret scope, cleanup and the non-root runtime."
+    },
+    {
+      "result": "passed",
+      "evidence": "openspec/changes/migrate-customer-dotnet11/verification.md — The immutable publisher manifest and all engine bytes are unchanged. Required CI artifact assertions remain in force. 42 compiler tests failed, so this focused review does not qualify the service."
+    }
+  ]
+}

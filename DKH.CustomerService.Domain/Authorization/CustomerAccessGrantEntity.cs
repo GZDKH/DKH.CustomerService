@@ -5,7 +5,7 @@ namespace DKH.CustomerService.Domain.Authorization;
 
 public sealed class CustomerAccessGrantEntity : ResourceAccessGrantEntity<Guid>
 {
-    private static readonly HashSet<string> AllowedResourceTypes = new(StringComparer.Ordinal) { "customer", "storefront" };
+    private static readonly HashSet<string> AllowedResourceTypes = [with(StringComparer.Ordinal), "customer", "storefront"];
 
     private CustomerAccessGrantEntity() { }
 
