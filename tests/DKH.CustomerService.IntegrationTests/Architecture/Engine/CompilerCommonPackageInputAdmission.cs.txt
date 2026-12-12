@@ -41,6 +41,10 @@ internal static class CompilerCommonPackageInputAdmission
             "d9bf5f947bfd2c2f4f1def288498066a35ca4d7c0de9270cab97cf8a623eedc6",
             "dpKzfOfUmZ7ox/3tHM1adV0CrPmHSaKe32kC7Hw0udorvr0K+vqrhYFkLhEmc2X+EeXxAYene2f4HPTIjujdpg==",
             "e1abca9440999c508570a9131a4e184e9967e13c8bcaec8511808ab5f7d8f45d"),
+        new("1.5.0",
+            "1cfe59c6d5744c58bc0dde5e50f992ff9ac11038eff2fd144a39c9d9cab6b5af",
+            "t4dnVgSbKhwu7hDFAMNIh64+RVYlbEK+Qji7XaJMjKzPk2MSmXhRxRm4y9UzoW9k6ZRlkrdB2fiHiCwJOWgrWQ==",
+            "3d4b220a8f40b32509ed7ad81c0b3e729522226ba87d3e3bd508c0ac0c816998"),
     ];
 
     internal static CompilerFile? ReadDocument(CompilerOwnerTarget target, string project, ImmutableArray<CompilerFile> sources,
