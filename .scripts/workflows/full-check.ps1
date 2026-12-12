@@ -4,7 +4,7 @@
 .SYNOPSIS
     Full quality check workflow
 .DESCRIPTION
-    Executes complete quality pipeline: Clean → Restore → Build → Format → Test
+    Executes complete quality pipeline: Clean → Restore → Build → Verify formatting → Test
 .PARAMETER ProjectPath
     Path to .csproj or .slnx file (default: auto-detect solution)
 .PARAMETER Configuration
@@ -68,21 +68,6 @@ if (-not $ProjectPath) {
 Write-Host "Configuration: $Configuration" -ForegroundColor White
 Write-Host ""
 
-# Step 0: Remove bin/obj directories
-Write-Host "Step 0: Remove build artifacts (bin/obj)" -ForegroundColor Cyan
-$projectRoot = if (Test-Path $ProjectPath -PathType Leaf) { Split-Path $ProjectPath -Parent } else { $ProjectPath }
-$binObjDirs = Get-ChildItem -Path $projectRoot -Recurse -Directory -Force |
-    Where-Object { $_.Name -eq "bin" -or $_.Name -eq "obj" }
-
-if ($binObjDirs) {
-    Write-Host "  Removing $($binObjDirs.Count) directories..." -ForegroundColor Gray
-    $binObjDirs | ForEach-Object { Remove-Item -Path $_.FullName -Recurse -Force }
-    Write-Host "  Done" -ForegroundColor Green
-} else {
-    Write-Host "  No bin/obj directories found" -ForegroundColor Green
-}
-Write-Host ""
-
 $totalSteps = 5
 if ($SkipFormat) { $totalSteps-- }
 if ($SkipTest) { $totalSteps-- }
@@ -91,27 +76,26 @@ $currentStep = 1
 
 # Step 1: Clean
 Write-Host "Step $currentStep/${totalSteps}: Clean" -ForegroundColor Cyan
-Invoke-DotNetClean -ProjectPath $ProjectPath -Configuration $Configuration
+Invoke-DotNetClean -ProjectPath $ProjectPath -Configuration $Configuration -ErrorAction Stop
 Write-Host ""
 $currentStep++
 
 # Step 2: Restore
 Write-Host "Step $currentStep/${totalSteps}: Restore" -ForegroundColor Cyan
-Invoke-DotNetRestore -ProjectPath $ProjectPath
+Invoke-DotNetRestore -ProjectPath $ProjectPath -ErrorAction Stop
 Write-Host ""
 $currentStep++
 
 # Step 3: Build
 Write-Host "Step $currentStep/${totalSteps}: Build" -ForegroundColor Cyan
-Invoke-DotNetBuild -ProjectPath $ProjectPath -Configuration $Configuration -NoRestore
+Invoke-DotNetBuild -ProjectPath $ProjectPath -Configuration $Configuration -NoRestore -ErrorAction Stop
 Write-Host ""
 $currentStep++
 
 # Step 4: Format (optional)
 if (-not $SkipFormat) {
-    Write-Host "Step $currentStep/${totalSteps}: Format" -ForegroundColor Cyan
-    Invoke-DotNetFormat -ProjectPath $ProjectPath
-    Invoke-DotNetFormat -ProjectPath $ProjectPath -Verify
+    Write-Host "Step $currentStep/${totalSteps}: Verify formatting" -ForegroundColor Cyan
+    Invoke-DotNetFormat -ProjectPath $ProjectPath -Verify -NoRestore -ErrorAction Stop
     Write-Host ""
     $currentStep++
 }
@@ -119,7 +103,7 @@ if (-not $SkipFormat) {
 # Step 5: Test (optional)
 if (-not $SkipTest) {
     Write-Host "Step $currentStep/${totalSteps}: Test" -ForegroundColor Cyan
-    Invoke-DotNetTest -ProjectPath $ProjectPath -Configuration $Configuration -NoBuild
+    Invoke-DotNetTest -ProjectPath $ProjectPath -Configuration $Configuration -NoBuild -ErrorAction Stop
     Write-Host ""
 }
 

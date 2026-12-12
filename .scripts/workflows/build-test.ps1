@@ -60,12 +60,12 @@ Write-Host ""
 
 # Step 1: Build
 Write-Host "Step 1/2: Build" -ForegroundColor Cyan
-Invoke-DotNetBuild -ProjectPath $ProjectPath -Configuration $Configuration
+Invoke-DotNetBuild -ProjectPath $ProjectPath -Configuration $Configuration -ErrorAction Stop
 Write-Host ""
 
 # Step 2: Test
 Write-Host "Step 2/2: Test" -ForegroundColor Cyan
-Invoke-DotNetTest -ProjectPath $ProjectPath -Configuration $Configuration -NoBuild
+Invoke-DotNetTest -ProjectPath $ProjectPath -Configuration $Configuration -NoBuild -ErrorAction Stop
 Write-Host ""
 
 Write-Host "════════════════════════════════════════" -ForegroundColor Green

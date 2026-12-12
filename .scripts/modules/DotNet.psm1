@@ -191,13 +191,18 @@ function Invoke-DotNetFormat {
         Path to .csproj or .slnx
     .PARAMETER Verify
         Check formatting without applying changes
+    .PARAMETER NoRestore
+        Reuse the assets from a completed restore
     #>
     param(
         [Parameter(Mandatory=$false)]
         [string]$ProjectPath = ".",
 
         [Parameter(Mandatory=$false)]
-        [switch]$Verify
+        [switch]$Verify,
+
+        [Parameter(Mandatory=$false)]
+        [switch]$NoRestore
     )
 
     Write-Host "→ Formatting $ProjectPath..." -ForegroundColor Gray
@@ -206,6 +211,9 @@ function Invoke-DotNetFormat {
 
     if ($Verify) {
         $args += "--verify-no-changes"
+    }
+    if ($NoRestore) {
+        $args += "--no-restore"
     }
 
     $output = & dotnet $args 2>&1
