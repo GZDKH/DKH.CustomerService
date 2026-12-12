@@ -10,28 +10,23 @@ Thank you for your interest in contributing to the GZDKH ecosystem! This guide c
 - [Development Workflow](#development-workflow)
 - [Commit Convention](#commit-convention)
 - [Branch Naming](#branch-naming)
-- [Pull Request Process](#pull-request-process)
+- [Merge Request Process](#merge-request-process)
 - [Quality Gates](#quality-gates)
 - [Code Style](#code-style)
 - [Project Board](#project-board)
 
 ## Getting Started
 
-1. Fork the repository (or clone if you have write access)
-2. Create a feature branch from `main`
-3. Make your changes following the conventions below
-4. Submit a pull request
+Open the project in [GitLab](https://gitlab.xnata.com/gzdkh) and read its `AGENTS.md` and `README.md`.
+For changes, find or create an [issue](#project-board) in the repository that owns the code.
 
 ## Development Workflow
 
-1. **Create an issue** describing the work (see [Project Board](#project-board))
-2. **Create a branch** from `main` following [Branch Naming](#branch-naming)
-3. **Implement** your changes
-4. **Run quality gates** before committing (see [Quality Gates](#quality-gates))
-5. **Commit** following [Commit Convention](#commit-convention)
-6. **Open a PR** following [Pull Request Process](#pull-request-process)
-7. **Address review feedback**
-8. **Merge** after approval
+1. Check existing assignments, branches and open MRs. Record the executor, scope and acceptance criteria in the issue.
+2. Create a dedicated [branch](#branch-naming) from current `origin/main`. Lease and link the worktree in the issue before editing.
+3. Implement the change, run [focused checks](#quality-gates) and review the staged diff.
+4. Include the full GitLab issue reference in the [commit](#commit-convention) body and the [Draft MR](#merge-request-process) description.
+5. Link the MR from the issue. Update the same MR as you address feedback.
 
 ## Commit Convention
 
@@ -87,45 +82,22 @@ fix/456-token-refresh
 refactor/789-typed-grpc-clients
 ```
 
-## Pull Request Process
+## Merge Request Process
 
-1. **Title** follows Conventional Commits format
-2. **Description** includes:
-   - Summary of changes
-   - Related issues (`Fixes #123` or `Refs #123`)
-   - Testing notes
-3. **Quality gates** must pass
-4. **At least one approval** required
-5. **Squash merge** to `main`
+1. Open a Draft MR targeting `main` with a Conventional Commits title. Describe the change, checks and remaining limitations.
+2. Use `Refs gzdkh/<group>/<project>#<number>`. Use `Closes` only when the issue can close at merge time.
+3. Complete [source qualification](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/main/docs/runbooks/source-publication.md) before marking the MR Ready. Respect manual holds.
+4. Merge requires authorization, at least one independent approval and successful mandatory CI on the current commit. Follow any stricter project requirements.
+5. After authorized squash merge, verify the `main` pipeline and required runtime evidence. Record the outcome in the issue.
 
 ## Quality Gates
 
-### .NET Services and Gateways
+Run focused project checks during development. Complete all required checks for the change before submitting the finished work for review.
+Successful source publication to a Draft MR does not prove full qualification.
 
-```bash
-# Blocking — must pass before commit
-dotnet build -c Release
-dotnet test
-
-# Non-blocking — fix before push
-dotnet format --verify-no-changes
-```
-
-### Next.js / React UI
-
-```bash
-# Blocking — must pass before commit
-pnpm build
-
-# Non-blocking — fix before push
-pnpm lint
-```
-
-### Rules
-
-- Never commit if any blocking gate fails
-- Fix non-blocking warnings before pushing to remote
-- Run gates per-project, not monorepo-wide
+Find the applicable commands and stages in `README.md`, `.gitlab-ci.yml` and the shared
+[.NET](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/main/rules/dotnet/build-gates.md) and
+[Next.js](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/main/rules/nextjs/build-gates.md) guidance.
 
 ## Code Style
 
@@ -134,7 +106,7 @@ pnpm lint
 - Follow `.editorconfig` rules (4 spaces, file-scoped namespaces)
 - PascalCase for public members, `_camelCase` for private fields
 - One type per file
-- See [agents-dotnet.md](https://github.com/GZDKH/DKH.Architecture/blob/main/docs/agents-dotnet.md) for full rules
+- See [agents-dotnet.md](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/main/profiles/agents-dotnet.md) for full rules
 
 ### Next.js / React
 
@@ -142,11 +114,12 @@ pnpm lint
 - 2-space indentation, single quotes
 - PascalCase for components, camelCase for utilities
 - Feature-Sliced Design architecture
-- See [agents-nextjs.md](https://github.com/GZDKH/DKH.Architecture/blob/main/docs/agents-nextjs.md) for full rules
+- See [agents-nextjs.md](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/main/profiles/agents-nextjs.md) for full rules
 
 ## Project Board
 
-All tasks are tracked on the [GZDKH Project Board](https://github.com/orgs/GZDKH/projects/19).
+Use **Issues** and **Issue boards** in the owning GitLab project.
+See the [shared workflow](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/blob/main/rules/codex/plan-lifecycle.md) for cross-repository changes.
 
 ### Issue Creation
 
@@ -166,7 +139,7 @@ All tasks are tracked on the [GZDKH Project Board](https://github.com/orgs/GZDKH
 
 ## Architecture Documentation
 
-For detailed architecture decisions, service profiles, and design guidelines, see the [DKH.Architecture](https://github.com/GZDKH/DKH.Architecture) repository.
+For detailed architecture decisions, service profiles, and design guidelines, see the [DKH.Architecture](https://gitlab.xnata.com/gzdkh/libraries/DKH.Architecture) repository.
 
 ## Questions?
 
