@@ -5,7 +5,13 @@ Provide an additive typed personal journal transport that preserves accepted own
 ## ADDED Requirements
 
 ### Requirement: Independent personal ownership
-Every journal RPC SHALL independently resolve canonical ownership from the authenticated issuer/subject and validated personal purpose, recheck current account lifecycle, and apply that owner to entry/history/unknown/receipt predicates. Requests MUST NOT establish ownership with AccountId, CustomerId, public IDs or forged context. Foreign and missing personal resources SHALL return the same NotFound response. Anonymous callers SHALL receive Unauthenticated and service-only or invalid personal-purpose callers PermissionDenied.
+
+Every journal RPC SHALL independently resolve canonical ownership from the authenticated issuer/subject and validated personal purpose, recheck current account lifecycle, and apply that owner to entry/history/unknown/receipt predicates. Requests MUST NOT establish ownership with AccountId, CustomerId, public IDs or forged context. Foreign and missing personal resources SHALL return the same NotFound response.
+
+#### Scenario: Anonymous and unqualified service callers retain their explicit denial results
+
+- **WHEN** any caller attempts to use the personal record transport
+- **THEN** Anonymous callers SHALL receive Unauthenticated and service-only or invalid personal-purpose callers PermissionDenied.
 
 #### Scenario: Forged personal authority
 - **WHEN** an anonymous, service-only, duplicate-purpose or forged-owner caller invokes any personal operation
@@ -16,14 +22,31 @@ Every journal RPC SHALL independently resolve canonical ownership from the authe
 - **THEN** lifecycle access is denied before the retained receipt grants any personal response
 
 ### Requirement: Authenticated creation origin
-Creation and Copy SHALL obtain origin from verified forwarding provenance bound to the authenticated personal principal and trusted storefront context. A raw origin field/header, first parsed UUID or browser client identifier MUST NOT establish this authority. Missing, duplicate, conflicting or unverifiable context SHALL fail closed before mutation. Invalid/conflicting declared context SHALL return InvalidArgument, invalid provenance PermissionDenied and an unavailable required producer FailedPrecondition. Creation MUST remain unavailable until the producer is accepted. Owner-safe reads/history/delete SHALL retain owner authorization independently of fresh Catalog visibility.
+
+Creation and Copy SHALL obtain origin from verified forwarding provenance bound to the authenticated personal principal and trusted storefront context. A raw origin field/header, first parsed UUID or browser client identifier MUST NOT establish this authority. Missing, duplicate, conflicting or unverifiable context SHALL fail closed before mutation.
+
+#### Scenario: Record creation retains validated provenance and the accepted-producer gate
+
+- **WHEN** an authenticated caller attempts to create a typed record
+- **THEN** Invalid/conflicting declared context SHALL return InvalidArgument, invalid provenance PermissionDenied and an unavailable required producer FailedPrecondition. Creation MUST remain unavailable until the producer is accepted.
+
+#### Scenario: Existing record operations authorize the owner independently of current Catalog visibility
+
+- **WHEN** the owner reads, reads history or deletes an existing record
+- **THEN** Owner-safe reads/history/delete SHALL retain owner authorization independently of fresh Catalog visibility.
 
 #### Scenario: Conflicting storefront context
 - **WHEN** a creation request supplies missing, duplicate, conflicting or forged origin provenance
 - **THEN** the operation fails without an entry, revision, unknown row or receipt
 
 ### Requirement: Lossless typed occurrence and values
-The service SHALL preserve calendar OccurredDate, DateOnly or LocalTime precision, nullable score, local time/IANA zone and chosen nullable UtcOffsetMinutes. DateOnly MUST have null time/zone/offset; LocalTime MUST retain either valid selected ambiguous-DST offset and exact supported time precision. Numeric observations SHALL use exact finite decimal18,6 string semantics with explicit typed presence; missing, zero and false MUST remain distinct. Invalid precision, DST gaps, score0/6, type/unit/option/row or content bounds SHALL return InvalidArgument without partial persistence. Audit timestamps MUST NOT replace occurrence date.
+
+The service SHALL preserve calendar OccurredDate, DateOnly or LocalTime precision, nullable score, local time/IANA zone and chosen nullable UtcOffsetMinutes. DateOnly MUST have null time/zone/offset; LocalTime MUST retain either valid selected ambiguous-DST offset and exact supported time precision. Numeric observations SHALL use exact finite decimal18,6 string semantics with explicit typed presence; missing, zero and false MUST remain distinct.
+
+#### Scenario: An occurrence and its typed values are stored or retrieved
+
+- **WHEN** an occurrence and its typed values are stored or retrieved
+- **THEN** Invalid precision, DST gaps, score0/6, type/unit/option/row or content bounds SHALL return InvalidArgument without partial persistence. Audit timestamps MUST NOT replace occurrence date.
 
 #### Scenario: Nullable date-only roundtrip
 - **WHEN** an owner submits a valid date-only unknown/General entry without score
@@ -48,7 +71,13 @@ The service SHALL provide owner-authorized Create/Update/Get/List/History/Copy/D
 - **THEN** typed values and idempotent results are preserved, revisions append, and subsequent ordinary current/history serving is denied after deletion
 
 ### Requirement: Authenticated bounded cursors
-List and history SHALL use opaque authenticated cursors bound to protocol/schema version and resolved account; list additionally binds normalized supported filters and sort keys, history additionally binds EntryId and revision key. Default page size SHALL be25 and maximum100. Cursors SHALL expire within24h and remain valid across ordinary restart/rotation for their retained lifetime. Invalid, oversized, unsigned, tampered, expired or binding-mismatched cursors SHALL uniformly return InvalidArgument before a personal query. Persistent protection configuration MUST be accepted before cursor serving is enabled.
+
+List and history SHALL use opaque authenticated cursors bound to protocol/schema version and resolved account; list additionally binds normalized supported filters and sort keys, history additionally binds EntryId and revision key. Default page size SHALL be25 and maximum100. Cursors SHALL expire within24h and remain valid across ordinary restart/rotation for their retained lifetime.
+
+#### Scenario: Owner cursor serving requires the qualified configuration and exact binding
+
+- **WHEN** owner cursor support is initialized or a client submits an owner cursor
+- **THEN** Invalid, oversized, unsigned, tampered, expired or binding-mismatched cursors SHALL uniformly return InvalidArgument before a personal query. Persistent protection configuration MUST be accepted before cursor serving is enabled.
 
 #### Scenario: Cross-account or changed-filter cursor
 - **WHEN** a token is tampered with or reused for another account, filter, entry or protocol version
@@ -59,7 +88,13 @@ List and history SHALL use opaque authenticated cursors bound to protocol/schema
 - **THEN** unexpired tokens preserve owner/filter/entry bounds without gaps or duplicate results
 
 ### Requirement: Source-bound Copy identity
-Copy SHALL select an ordinarily readable owned immutable source revision and an explicitly confirmed occurrence. It MUST NOT inherit publication intent/consent or create public votes. Within the accepted24-hour receipt lifetime, matching retries SHALL bind source entry/revision, chosen occurrence, trusted creation origin and explicit copy options to the original operation result, without re-reading source private content or creating another destination. Cross-method key reuse or changed source/date/options SHALL conflict with Aborted. A fresh copy of deleted/foreign/missing source SHALL return NotFound. Product retention requires authoritative target validation; an owner-confirmed unknown fallback SHALL create only a private unknown target.
+
+Copy SHALL select an ordinarily readable owned immutable source revision and an explicitly confirmed occurrence. It MUST NOT inherit publication intent/consent or create public votes. Within the accepted24-hour receipt lifetime, matching retries SHALL bind source entry/revision, chosen occurrence, trusted creation origin and explicit copy options to the original operation result, without re-reading source private content or creating another destination.
+
+#### Scenario: A client copies a selected source
+
+- **WHEN** a client copies a selected source
+- **THEN** Cross-method key reuse or changed source/date/options SHALL conflict with Aborted. A fresh copy of deleted/foreign/missing source SHALL return NotFound. Product retention requires authoritative target validation; an owner-confirmed unknown fallback SHALL create only a private unknown target.
 
 #### Scenario: Source changes after completed copy
 - **WHEN** a completed Copy is retried after its source has been edited or deleted while the destination remains ordinarily readable
@@ -70,7 +105,18 @@ Copy SHALL select an ordinarily readable owned immutable source revision and an 
 - **THEN** Aborted is returned without another destination or receipt
 
 ### Requirement: Stable committed mutation response
-Within the accepted24-hour receipt lifetime, matching Create/Update/Copy retries SHALL return the original saved entry/revision and body from that committed immutable revision, independently of later edits. They SHALL recheck destination owner/lifecycle/deletion before serving a body. A deleted destination SHALL return NotFound without materializing its retained private body; the internal receipt remains unchanged. Matching unexpired Delete retries SHALL replay Empty after lifecycle validation without exposing history. Stale expected revision and differing idempotent request identity SHALL return Aborted with atomic rollback.
+
+Within the accepted24-hour receipt lifetime, matching Create/Update/Copy retries SHALL return the original saved entry/revision and body from that committed immutable revision, independently of later edits. They SHALL recheck destination owner/lifecycle/deletion before serving a body. A deleted destination SHALL return NotFound without materializing its retained private body; the internal receipt remains unchanged.
+
+#### Scenario: An exact Delete retry returns Empty without disclosing history
+
+- **WHEN** the caller retries a matching unexpired Delete after lifecycle validation
+- **THEN** Matching unexpired Delete retries SHALL replay Empty after lifecycle validation without exposing history.
+
+#### Scenario: Conflicting mutation input aborts without partial effects
+
+- **WHEN** a mutation supplies a stale revision or a different idempotent request identity
+- **THEN** Stale expected revision and differing idempotent request identity SHALL return Aborted with atomic rollback.
 
 #### Scenario: Edit after successful mutation
 - **WHEN** an owner retries a completed mutation after a subsequent edit
@@ -88,7 +134,13 @@ Product create/map/rebind, Product-retaining Copy and Product-context profile re
 - **THEN** FailedPrecondition is returned before a Catalog or journal mutation and no receipt/revision is committed
 
 ### Requirement: Legacy and package compatibility
-The additive journal service SHALL preserve old ProductCollection services, message numbers/types, legacy double numeric values, nullable date, text7000, separate rating and summary replace/preserve/clear behavior. New contract tags MUST be fresh. Generated owner/client compatibility, real host authorization, approved additive version and exact package publish/MR/main evidence SHALL be required before transport acceptance. Existing RT02 or documentation validation MUST NOT be represented as RT03 execution or package release.
+
+The additive journal service SHALL preserve old ProductCollection services, message numbers/types, legacy double numeric values, nullable date, text7000, separate rating and summary replace/preserve/clear behavior. New contract tags MUST be fresh. Generated owner/client compatibility, real host authorization, approved additive version and exact package publish/MR/main evidence SHALL be required before transport acceptance.
+
+#### Scenario: RT02 and documentation checks cannot certify RT03 execution or package release
+
+- **WHEN** legacy RT02 evidence or documentation validation is evaluated as delivery evidence
+- **THEN** Existing RT02 or documentation validation MUST NOT be represented as RT03 execution or package release.
 
 #### Scenario: Old client against additive package
 - **WHEN** an old generated ProductCollection client communicates with the future additive owner host

@@ -64,7 +64,13 @@ Each accepted edit, mapping or deletion MUST append the next unique revision and
 - **THEN** the write is rejected and the saved history remains unchanged
 
 ### Requirement: Atomic receipts and conflict-safe mutations
-Create and Update MUST atomically persist the entry/header, complete new revision and ordinary mutation receipt. Receipts MUST be uniquely scoped to account, operation and idempotency key and remain replayable for 24 hours. Matching canonical request identity MUST return the original stable result; differing content MUST return conflict. Update, Delete and Map MUST require expected revision. A concurrent CAS loser MUST receive conflict without changing the saved version or mutating the caller's draft.
+
+Create and Update MUST atomically persist the entry/header, complete new revision and ordinary mutation receipt. Receipts MUST be uniquely scoped to account, operation and idempotency key and remain replayable for 24 hours. Matching canonical request identity MUST return the original stable result; differing content MUST return conflict. Update, Delete and Map MUST require expected revision.
+
+#### Scenario: A mutation succeeds, conflicts or is retried
+
+- **WHEN** a mutation succeeds, conflicts or is retried
+- **THEN** A concurrent CAS loser MUST receive conflict without changing the saved version or mutating the caller's draft.
 
 #### Scenario: Timeout retry and body mismatch
 - **WHEN** a committed write is retried with its matching key and body, or the same key is reused with different content
@@ -75,9 +81,13 @@ Create and Update MUST atomically persist the entry/header, complete new revisio
 - **THEN** only one new revision/result is committed; a matching receipt retry replays it, a stale update conflicts, and rollback leaves no ghost rows
 
 ### Requirement: Owner and lifecycle isolation
+
 All mutations and entry, history, unknown and receipt access MUST use the independently resolved canonical account and current account lifecycle status. Browser identifiers MUST NOT establish ownership. Service credentials alone MUST NOT grant personal access. Foreign and missing personal resources MUST have the same NotFound response; blocked/deleted accounts MUST be denied, including cached receipt replay.
 
-Ordinary current, list and history reads MUST exclude deleted entries. Retaining immutable revisions for the purpose-limited purge path MUST NOT expose deleted private bodies as reversible trash. Owner list and history pages SHALL default to 25 with a maximum of 100.
+#### Scenario: An owner reads or changes a record during its lifecycle
+
+- **WHEN** an owner reads or changes a record during its lifecycle
+- **THEN** Ordinary current, list and history reads MUST exclude deleted entries. Retaining immutable revisions for the purpose-limited purge path MUST NOT expose deleted private bodies as reversible trash. Owner list and history pages SHALL default to 25 with a maximum of 100.
 
 #### Scenario: Deleted entry denies historical serving
 - **WHEN** an owner deletes an entry and then requests current data, list or history

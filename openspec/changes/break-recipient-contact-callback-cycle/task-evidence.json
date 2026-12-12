@@ -5,9 +5,22 @@
   "stage": "review",
   "task_file": "tasks.md",
   "next_action": "Run ONE ordinary installed full gate, publish one functional MR and verify sourceCI/main/deploy/owned cleanup.",
-  "tasks": {},
+  "tasks": {
+    "1.1": {
+      "state": "pending",
+      "reason": "Verify the original acceptance gate against Customer #54 before recording completion."
+    },
+    "1.2": {
+      "state": "pending",
+      "reason": "Verify the original acceptance gate against Customer #54 before recording completion."
+    },
+    "1.3": {
+      "state": "pending",
+      "reason": "Verify the original acceptance gate against Customer #54 before recording completion."
+    }
+  },
   "execution_tracker": "personal Beads denis-3o3; GitLab Customer#54",
-  "coverage_note": "User requires Beads rather than Markdown TODO lists. tasks.md records prose acceptance gates, not task status; empty task map is structural consistency only, NOT implementation/delivery coverage. All three verification gates remain explicitly pending below.",
+  "coverage_note": "User requires Beads rather than Markdown TODO lists. tasks.md records prose acceptance gates, not task status; pending gates are structural consistency only, NOT implementation/delivery coverage. All three verification gates remain explicitly pending below.",
   "verification_gates": {
     "actor_binding": "SAME_NATIVE31_PASS_WITH_GENUINE_SOURCE_BOUND118_CANDIDATE_SYNTHETIC_DELIVERY_PORT",
     "callback_lifetime": "SAME_CPU81_PASS_WITH_GENUINE_SOURCE_BOUND118_CANDIDATE",
