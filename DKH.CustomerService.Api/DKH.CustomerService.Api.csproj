@@ -42,6 +42,8 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Grpc.JsonTranscoding"/>
+    <PackageReference Include="Microsoft.Bcl.Cryptography"/>
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets"/>
   </ItemGroup>
 
