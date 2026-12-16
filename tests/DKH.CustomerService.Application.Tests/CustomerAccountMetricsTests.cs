@@ -78,8 +78,9 @@ public sealed class CustomerAccountMetricsTests
         return result;
     }
 
-    private static readonly HashSet<string> ForbiddenTagNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ForbiddenTagNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "email",
         "phone",
         "name",
@@ -92,7 +93,7 @@ public sealed class CustomerAccountMetricsTests
         "user_id",
         "token",
         "error",
-    };
+    ];
 
     private sealed record Measurement(
         string Name,

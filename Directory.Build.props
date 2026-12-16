@@ -15,13 +15,13 @@
   </PropertyGroup>
 
   <!-- ============================================ -->
-  <!-- 2. C# 14 / .NET 10 Language settings        -->
+  <!-- 2. C# 15 / .NET 11 Language settings        -->
   <!-- ============================================ -->
   <PropertyGroup Condition="'$(ImportProjectProps)' == 'true'">
-    <LangVersion>14.0</LangVersion>
+    <LangVersion>15.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <AnalysisLevel>11.0-recommended</AnalysisLevel>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -29,6 +29,8 @@
 
   <!-- Common settings for Contracts projects inside this service -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Contracts'))">
+    <LangVersion>14.0</LangVersion>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
     <PackageVersion>1.0.0</PackageVersion>
     <Deterministic>true</Deterministic>
     <IncludeSymbols>true</IncludeSymbols>

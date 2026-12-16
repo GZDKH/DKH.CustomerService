@@ -25,7 +25,7 @@ internal static class CustomerBoundaryCompilation
             {
                 var revision = CompilerTargetAdmission.ReadSourceEpoch(directory.FullName, "DKH.CustomerService");
                 return new CompilerOwnerTarget("DKH.CustomerService", revision, directory.FullName,
-                    project, "DKH.CustomerService.Api");
+                    project, "DKH.CustomerService.Api", TargetFramework: "net11.0");
             }
         }
 

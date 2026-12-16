@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "delivery_owner": "itprodavets",
+  "stage": "review",
+  "task_file": "tasks.md",
+  "next_action": "Verify the exact committed image and source, then complete qualification, mandatory CI and runtime delivery under Customer #62.",
+  "tasks": {
+    "1.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/migrate-customer-dotnet11/verification.md"
+        }
+      ]
+    },
+    "1.2": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/migrate-customer-dotnet11/verification.md"
+        }
+      ]
+    },
+    "1.3": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/migrate-customer-dotnet11/verification.md"
+        }
+      ]
+    },
+    "1.4": {
+      "state": "pending",
+      "reason": "Independent review, image checks, integration and runtime evidence follow publication of the reviewed commit under Customer #62."
+    }
+  }
+}

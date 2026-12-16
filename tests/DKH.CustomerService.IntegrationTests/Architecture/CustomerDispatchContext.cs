@@ -10,8 +10,8 @@ internal sealed class CustomerDispatchContext
     private readonly Dictionary<ISymbol, ITypeSymbol> _types;
 
     internal CustomerDispatchContext()
-        : this(new Dictionary<ISymbol, IOperation>(SymbolEqualityComparer.Default),
-            new Dictionary<ISymbol, ITypeSymbol>(SymbolEqualityComparer.Default))
+        : this([with(SymbolEqualityComparer.Default)],
+            [with(SymbolEqualityComparer.Default)])
     {
     }
 

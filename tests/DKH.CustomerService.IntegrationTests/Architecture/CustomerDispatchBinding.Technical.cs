@@ -85,7 +85,7 @@ internal static partial class CustomerDispatchBinding
 
             IOperation[] operations = [.. Walk(root)];
             if (token?.Parameter is null || ParameterEscapes(context, operations)
-                || !CallerToken(token.Value, context, operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+                || !CallerToken(token.Value, context, operations, [with(SymbolEqualityComparer.Default)]))
             {
                 return false;
             }
@@ -123,7 +123,7 @@ internal static partial class CustomerDispatchBinding
                 && ExactRequestProperty(2, "IncludeExpired"),
             "RevokeAsync" => ExactRequestProperty(0, "GrantId"),
             "GrantAsync" or "ListAllAsync" or "BulkGrantAsync" or "BulkRevokeAsync" =>
-                FromRequest(Input(0), rpc.Parameters[0], operations, new HashSet<ISymbol>(SymbolEqualityComparer.Default)),
+                FromRequest(Input(0), rpc.Parameters[0], operations, [with(SymbolEqualityComparer.Default)]),
             "IsInRole" => Input(0) is IFieldReferenceOperation field
                 && field.Field.Name == "SuperAdminRole"
                 && field.Field.ContainingType.Name == "ResourceAccessConstants",
