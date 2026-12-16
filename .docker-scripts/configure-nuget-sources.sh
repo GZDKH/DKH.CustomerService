@@ -17,16 +17,10 @@ set -e
 #   - Falls back to global ~/.nuget/NuGet/NuGet.Config if secrets empty
 #   - Non-fatal: exits successfully even if all credentials missing
 #
-# Example Dockerfile usage:
-#   COPY [".docker-scripts/configure-nuget-sources.sh", "/tmp/"]
-#   COPY [".docker-scripts/configure-gitlab-nuget.sh", "/tmp/"]
-#   COPY [".docker-scripts/configure-github-nuget.sh", "/tmp/"]
-#
-#   RUN --mount=type=secret,id=github_nuget_username \
-#       --mount=type=secret,id=github_nuget_token \
-#       --mount=type=secret,id=gitlab_nuget_username \
-#       --mount=type=secret,id=gitlab_nuget_token \
-#       bash /tmp/configure-nuget-sources.sh nuget.config
+# Dockerfile integration: authenticate a private temporary config in each restore
+# RUN, then restore with --configfile and remove the config in that same layer.
+# Preserve the caller umask and publish permissions. See Dockerfile.example;
+# do not persist an authenticated configuration in a standalone cached RUN.
 
 NUGET_CONFIG="${1:-nuget.config}"
 SCRIPT_DIR="/tmp"

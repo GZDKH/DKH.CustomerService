@@ -23,7 +23,7 @@ public sealed class CustomerDataImportHandler(
     : PlatformCollectionBasedImportHandler<CustomerDataExchangeDto, string>,
         IPlatformHasProfileName
 {
-    private readonly Dictionary<string, Guid> _entityIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> _entityIds = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <inheritdoc />
     protected override PlatformDataExchangeProfile<CustomerDataExchangeDto> Profile

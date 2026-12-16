@@ -2,7 +2,7 @@
 
 Customer profile, addresses, and wishlist management microservice for Telegram Mini App storefronts. Handles profiles, delivery addresses, wishlists, preferences, contact verification, and GDPR compliance.
 
-- **Framework**: .NET 10.0
+- **Framework**: .NET 11 / C# 15 (Contracts remains on .NET 10 / C# 14)
 - **Architecture**: Clean Architecture + CQRS (MediatR)
 - **Transport**: gRPC (6 services, ~30 methods)
 - **Database**: PostgreSQL (EF Core 10)
@@ -15,13 +15,17 @@ Customer profile, addresses, and wishlist management microservice for Telegram M
 
 ## Quick Start
 
+Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. The tool manifest pins dotnet-ef 10.0.15 to match EF Core. The API container runs ASP.NET Core 11.0.1.
+
 ```bash
 # Restore and build
+dotnet tool restore
 dotnet restore
 dotnet build -c Release
 
 # Run tests
-dotnet test
+dotnet format --verify-no-changes --no-restore
+dotnet test -c Release --no-build
 
 # Start PostgreSQL
 docker compose up -d dkh.customerservice-db

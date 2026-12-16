@@ -15,7 +15,6 @@
     <PackageReference Include="JetBrains.Annotations"/>
     <PackageReference Include="MediatR"/>
     <PackageReference Include="Microsoft.EntityFrameworkCore"/>
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"/>
   </ItemGroup>
 
   <ItemGroup>
