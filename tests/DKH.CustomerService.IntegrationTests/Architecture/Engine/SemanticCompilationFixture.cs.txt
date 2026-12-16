@@ -115,7 +115,7 @@ internal sealed class SemanticCompilationFixture
     internal void VerifyCapturedInputs()
     {
         var sharedCompilerOutput = Path.Combine(Path.GetDirectoryName(Path.Combine(_inputs.Evidence.Target.RepositoryRoot,
-            _inputs.Evidence.Target.ApiProjectRelativePath))!, "obj", "Release", "net10.0") + Path.DirectorySeparatorChar;
+            _inputs.Evidence.Target.ApiProjectRelativePath))!, "obj", "Release", _inputs.Evidence.Target.TargetFramework) + Path.DirectorySeparatorChar;
         foreach (var file in _inputs.Evidence.Files)
         {
             // Shared SDK-generated API obj documents were checked under the capture
@@ -276,7 +276,7 @@ internal sealed class SemanticCompilationFixture
         string sdkCli, Action<string>? observeEffect)
     {
         var repository = target.RepositoryRoot;
-        var project = Path.Combine(repository, target.ApiProjectRelativePath);
+        var project = target.ApiProject;
         var projectDirectory = Path.GetDirectoryName(project)!;
         var captureId = Guid.NewGuid().ToString("N");
         var obj = Path.Combine(projectDirectory, "obj");
@@ -330,7 +330,7 @@ internal sealed class SemanticCompilationFixture
                      "-property:ProvideCommandLineArgs=true", "-property:EmitCompilerGeneratedFiles=true",
                      "-property:CompilerGeneratedFilesOutputPath=" + generatedOutput,
                      "-property:NonExistentFile=" + Path.Combine(Path.GetTempPath(), "dkh-semantic-missing-" + Guid.NewGuid().ToString("N")),
-                     "-getItem:CscCommandLineArgs", "-getProperty:MSBuildToolsPath,MSBuildSDKsPath,NETCoreSdkVersion,MSBuildAllProjects,UseSharedCompilation", "-verbosity:quiet", "-nologo",
+                     "-getItem:CscCommandLineArgs", "-getProperty:MSBuildToolsPath,MSBuildSDKsPath,NETCoreSdkVersion,MSBuildAllProjects,UseSharedCompilation,TargetFramework", "-verbosity:quiet", "-nologo",
                      "-nodeReuse:false", "-maxCpuCount:1",
                  })
         {
@@ -362,6 +362,11 @@ internal sealed class SemanticCompilationFixture
             throw new InvalidOperationException("Owned capture unexpectedly enabled shared compilation.");
         }
 
+        if (properties.GetProperty("TargetFramework").GetString() != target.TargetFramework)
+        {
+            throw new InvalidOperationException("Actual compiler target differs from the admitted owner framework.");
+        }
+
         var sdkDirectory = properties.GetProperty("MSBuildToolsPath").GetString()
             ?? throw new InvalidOperationException("Actual capture SDK directory missing.");
         var sdkVersion = properties.GetProperty("NETCoreSdkVersion").GetString()
@@ -375,6 +380,7 @@ internal sealed class SemanticCompilationFixture
 
         File.WriteAllText(Path.Combine(generatedOutput, "compiler-properties.json"), JsonSerializer.Serialize(new
         {
+            TargetFramework = properties.GetProperty("TargetFramework").GetString(),
             UseSharedCompilation = properties.GetProperty("UseSharedCompilation").GetString(),
             NETCoreSdkVersion = sdkVersion,
             MSBuildSDKsPath = properties.GetProperty("MSBuildSDKsPath").GetString(),
@@ -415,6 +421,9 @@ internal sealed class SemanticCompilationFixture
             RequireFile(source.Path, projectDirectory);
         }
 
+        CompilerTargetAdmission.VerifyAdditionalFiles(target,
+            arguments.AdditionalFiles.Select(file => RequireFile(file.Path, projectDirectory)));
+
         // The actual compiler runs supplied generators during Rebuild. Its emitted
         // trees are replayed verbatim with the exact source/reference/options inputs.
         foreach (var argument in commandLine)
@@ -424,7 +433,7 @@ internal sealed class SemanticCompilationFixture
                 if (argument.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     var input = admission.FingerprintCapturedInput(RequireFile(argument[prefix.Length..].Trim('"'), projectDirectory));
-                    var generatedEditorConfig = Path.Combine(projectDirectory, "obj", "Release", "net10.0",
+                    var generatedEditorConfig = Path.Combine(projectDirectory, "obj", "Release", target.TargetFramework,
                         target.ExpectedCompilationName + ".GeneratedMSBuildEditorConfig.editorconfig");
                     var derivedSdkConfig = input.Path == generatedEditorConfig;
                     if (derivedSdkConfig)
@@ -434,14 +443,16 @@ internal sealed class SemanticCompilationFixture
 
                     if (!admission.SourceFiles.Contains(input) && !admission.ExternalBuildInputs.Contains(input) && !derivedSdkConfig)
                     {
-                        throw new InvalidOperationException("Actual analyzer/config/additional input is outside the pre-admitted closure.");
+                        throw new InvalidOperationException("Actual analyzer/config/additional input is outside the pre-admitted closure: " + input.Path);
                     }
                 }
             }
         }
 
-        var references = arguments.MetadataReferences.Select(reference => MetadataReference.CreateFromFile(
-            RequireFile(reference.Reference, projectDirectory), reference.Properties)).ToImmutableArray<MetadataReference>();
+        var referencePaths = arguments.MetadataReferences
+            .Select(reference => RequireFile(reference.Reference, projectDirectory)).ToArray();
+        var references = arguments.MetadataReferences.Select((reference, index) => MetadataReference.CreateFromFile(
+            referencePaths[index], reference.Properties)).ToImmutableArray<MetadataReference>();
         if (!StringComparer.Ordinal.Equals(arguments.CompilationName, target.ExpectedCompilationName))
         {
             throw new InvalidOperationException("Captured assembly does not match the admitted owner.");
@@ -449,17 +460,22 @@ internal sealed class SemanticCompilationFixture
 
         var generatedRoot = generatedOutput;
         var generated = EnumerateGeneratedSources(generatedRoot, repository).Order(StringComparer.Ordinal).ToArray();
+        var referenceInputs = referencePaths.Distinct(StringComparer.Ordinal)
+            .ToDictionary(path => path, CompilerCommonPackageInputAdmission.FingerprintAssembly, StringComparer.Ordinal);
         var inputFiles = arguments.SourceFiles.Select(source => source.Path)
-            .Concat(arguments.MetadataReferences.Select(reference => RequireFile(reference.Reference, projectDirectory)))
+            .Concat(referencePaths)
             .Concat(commandLine.Where(argument => FileArgumentPrefixes
                 .Any(prefix => argument.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                 .Select(argument => RequireFile(argument[(argument.IndexOf(':') + 1)..].Trim('"'), projectDirectory)))
             .Concat(generated).Append(Path.Combine(generatedOutput, "ownership.json")).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
-            .Select(admission.FingerprintCapturedInput).ToArray();
-        var capturedReferences = arguments.MetadataReferences.Select(reference =>
-            new CapturedReference(CompilerFile.Read(RequireFile(reference.Reference, projectDirectory)),
-                CompilerTargetAdmission.ReadAssembly(RequireFile(reference.Reference, projectDirectory)),
-                [.. reference.Properties.Aliases], reference.Properties.EmbedInteropTypes)).ToArray();
+            .Select(path => referenceInputs.TryGetValue(path, out var input) ? input.File : admission.FingerprintCapturedInput(path))
+            .ToArray();
+        var capturedReferences = arguments.MetadataReferences.Select((reference, index) =>
+        {
+            var input = referenceInputs[referencePaths[index]];
+            return new CapturedReference(input.File, input.Assembly,
+                [.. reference.Properties.Aliases], reference.Properties.EmbedInteropTypes);
+        }).ToArray();
         var sources = arguments.SourceFiles.Select(source => RequireFile(source.Path, projectDirectory))
             .Concat(generated).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Select(path => ReadSourceSnapshot(path, admission)).ToImmutableArray();
@@ -746,7 +762,7 @@ internal sealed class SemanticCompilationFixture
 
     private sealed class OwnCaptureLease : IDisposable
     {
-        private static readonly Dictionary<string, OwnCaptureLease> Leases = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string, OwnCaptureLease> Leases = new(capacity: 0, StringComparer.Ordinal);
         private readonly string _path;
         private readonly Guid _id;
         private CompilerDiagnosticPhase _phase = CompilerDiagnosticPhase.AdmissionRecheck;
@@ -894,8 +910,38 @@ internal sealed record BoundaryViolation(BoundaryViolationKind Kind, string Tran
 internal sealed record BoundaryAnalysis(int ApplicationDelegations, IReadOnlyList<BoundaryViolation> Violations);
 
 internal sealed record CompilerOwnerTarget(string OwnerRepository, string OwnerSourceRevision, string RepositoryRoot,
-    string ApiProjectRelativePath, string ExpectedCompilationName)
+    string ApiProjectRelativePath, string ExpectedCompilationName, string TargetFramework = "net10.0")
 {
+    internal string ApiProject => Path.GetFullPath(ApiProjectRelativePath, RepositoryRoot);
+
+    internal string FrameworkForProject(string project)
+    {
+        project = Path.GetFullPath(project);
+        var contracts = OwnerRepository + ".Contracts";
+        if (TargetFramework != "net11.0" || project != Path.Combine(RepositoryRoot, contracts, contracts + ".csproj"))
+        {
+            return TargetFramework;
+        }
+
+        // ReferenceService and ApiManagementService multi-target their contracts. The other migrated
+        // services keep them on .NET 10. Never fall back to a stale output.
+        var directory = Path.GetDirectoryName(ApiProject)!;
+        var path = Path.Combine(directory, "obj", "project.assets.json");
+        using var assets = JsonDocument.Parse(CompilerCommonPackageInputAdmission.Read(path, RepositoryRoot, 16 * 1024 * 1024));
+        var contractsFramework = OwnerRepository is "DKH.ReferenceService" or "DKH.ApiManagementService" ? "11.0" : "10.0";
+        var entry = assets.RootElement.GetProperty("targets").GetProperty(TargetFramework).EnumerateObject()
+            .Single(item => item.Name.StartsWith(contracts + "/", StringComparison.Ordinal));
+        var library = assets.RootElement.GetProperty("libraries").GetProperty(entry.Name);
+        if (entry.Value.GetProperty("type").GetString() != "project" || library.GetProperty("type").GetString() != "project"
+            || Path.GetFullPath(library.GetProperty("msbuildProject").GetString()!, directory) != project
+            || entry.Value.GetProperty("framework").GetString() != ".NETCoreApp,Version=v" + contractsFramework)
+        {
+            throw new InvalidOperationException("Contract project does not match the consuming restore graph.");
+        }
+
+        return "net" + contractsFramework;
+    }
+
     internal static CompilerOwnerTarget Commerce(string root)
         => new("DKH.CommerceNetworkService", CompilerTargetAdmission.ReadSourceEpoch(root, "DKH.CommerceNetworkService"), root,
             "DKH.CommerceNetworkService.Api/DKH.CommerceNetworkService.Api.csproj", "DKH.CommerceNetworkService.Api");
@@ -903,6 +949,45 @@ internal sealed record CompilerOwnerTarget(string OwnerRepository, string OwnerS
 
 internal sealed record CompilerFile(string Path, string Sha256, long Bytes)
 {
+    public string? SdkRoot { get; init; }
+    public string? SdkLinkTarget { get; init; }
+
+    internal static CompilerFile ReadSdk(string path, string sdk, Action? afterRead = null)
+    {
+        var root = System.IO.Path.GetFullPath(sdk);
+        var logicalPath = System.IO.Path.GetFullPath(path);
+        var parent = System.IO.Path.GetDirectoryName(logicalPath)!;
+        CompilerTargetAdmission.RequireRegularPath(parent, root);
+        var link = new FileInfo(logicalPath).LinkTarget;
+        if (link is null)
+        {
+            return CompilerCommonPackageInputAdmission.Fingerprint(logicalPath, afterRead: afterRead);
+        }
+
+        // SDK 11 deduplicates files with relative leaf aliases. Owner and package
+        // readers retain strict no-link admission; only this SDK closure may use one.
+        if (System.IO.Path.IsPathRooted(link))
+        {
+            throw new InvalidOperationException("SDK file aliases must be relative and remain inside the admitted SDK.");
+        }
+
+        var target = System.IO.Path.GetFullPath(link, parent);
+        if (link != System.IO.Path.GetRelativePath(parent, target))
+        {
+            throw new InvalidOperationException("SDK file aliases must use canonical relative paths.");
+        }
+
+        CompilerTargetAdmission.RequireRegularPath(target, root);
+        var fingerprint = CompilerCommonPackageInputAdmission.Fingerprint(target, afterRead: afterRead);
+        CompilerTargetAdmission.RequireRegularPath(parent, root);
+        if (new FileInfo(logicalPath).LinkTarget != link)
+        {
+            throw new InvalidOperationException("SDK file alias changed while its target was fingerprinted.");
+        }
+
+        return fingerprint with { Path = logicalPath, SdkRoot = root, SdkLinkTarget = link };
+    }
+
     internal static CompilerFile Read(string path)
     {
         try
@@ -920,7 +1005,7 @@ internal sealed record CompilerFile(string Path, string Sha256, long Bytes)
 
     internal void Verify()
     {
-        if (Read(Path) != this)
+        if ((SdkRoot is null ? Read(Path) : ReadSdk(Path, SdkRoot)) != this)
         {
             throw new InvalidOperationException("Admitted compiler file changed: " + Path);
         }
@@ -952,16 +1037,19 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
     internal static CompilerTargetAdmission FromCurrentBuild(CompilerOwnerTarget target)
     {
         VerifyIdentity(target);
+        var sdk = ResolveSdkDirectory();
+        VerifyPinnedOwnerSdk(target, Path.GetFileName(sdk));
         var root = target.RepositoryRoot;
-        var projects = ProjectClosure(Path.Combine(root, target.ApiProjectRelativePath), root);
+        var projects = ProjectClosure(target.ApiProject, root);
         var sourceFiles = CollectSourceFiles(projects, root);
         var verifiedSources = sourceFiles.ToDictionary(file => file.Path, StringComparer.Ordinal);
         var references = projects.Skip(1).Select(project =>
         {
             var directory = Path.GetDirectoryName(project)!;
             var name = Path.GetFileNameWithoutExtension(project);
-            var reference = Path.Combine(directory, "obj", "Release", "net10.0", "ref", name + ".dll");
-            var full = Path.Combine(directory, "bin", "Release", "net10.0", name + ".dll");
+            var framework = target.FrameworkForProject(project);
+            var reference = Path.Combine(directory, "obj", "Release", framework, "ref", name + ".dll");
+            var full = Path.Combine(directory, "bin", "Release", framework, name + ".dll");
             var pdb = Path.ChangeExtension(full, ".pdb");
             foreach (var path in new[] { reference, full, pdb })
             {
@@ -998,7 +1086,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
         var receipt = new CompilerTargetAdmission(target, target.OwnerSourceRevision, sourceFiles, references,
             SnapshotDigest(sourceFiles), "Current Release ref/full identities and portable-PDB SHA256 source checksums; historical build command is not inferred.",
-            ResolveSdkDirectory(), CollectExternalBuildInputs(projects, ResolveSdkDirectory(), target, sourceFiles));
+            sdk, CollectExternalBuildInputs(projects, sdk, target, sourceFiles));
         receipt.Verify(target);
         return receipt;
     }
@@ -1044,7 +1132,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             throw new InvalidOperationException("Current checkout epoch differs from the admitted owner.");
         }
 
-        var project = Path.Combine(target.RepositoryRoot, target.ApiProjectRelativePath);
+        var project = target.ApiProject;
         var projects = ProjectClosure(project, target.RepositoryRoot);
         var expectedProjects = projects.Skip(1).Select(Path.GetFileNameWithoutExtension).ToArray();
         var currentSources = CollectSourceFiles(projects, target.RepositoryRoot);
@@ -1061,7 +1149,9 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             throw new InvalidOperationException("Owner source/reference graph is incomplete or ambiguous.");
         }
 
-        if (ResolveSdkDirectory() != ResolvedSdkDirectory
+        var sdk = ResolveSdkDirectory();
+        VerifyPinnedOwnerSdk(target, Path.GetFileName(sdk));
+        if (sdk != ResolvedSdkDirectory
             || !CollectExternalBuildInputs(projects, ResolvedSdkDirectory, target, SourceFiles).SequenceEqual(ExternalBuildInputs))
         {
             throw new InvalidOperationException("Resolved SDK/package compiler and imported build inputs changed.");
@@ -1088,6 +1178,36 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
                 && !ExternalBuildInputs.Contains(captured.File))
             {
                 throw new InvalidOperationException("Actual Csc reference is outside the admitted SDK/package closure.");
+            }
+        }
+
+        var project = target.ApiProject;
+        var common = CompilerCommonPackageInputAdmission.ReadFiles(target, project, SourceFiles)
+            .SingleOrDefault(file => Path.GetFileName(file.Path) == "DKH.Platform.Grpc.Common.dll");
+        if (common is not null)
+        {
+            var reference = references.Single(item => item.Assembly.Name == "DKH.Platform.Grpc.Common");
+            if (reference.File != common || reference.Kind != MetadataImageKind.Assembly || reference.EmbedInteropTypes
+                || reference.Aliases.Length != 0 && !reference.Aliases.SequenceEqual(GlobalAliases))
+            {
+                throw new InvalidOperationException("Actual Common reference differs from the admitted project asset.");
+            }
+        }
+
+        if (target.OwnerRepository == "DKH.AdminGateway")
+        {
+            var common150 = common is not null && common.Path.EndsWith(
+                Path.Combine("dkh.platform.grpc.common", "1.5.0", "lib", "net10.0", "DKH.Platform.Grpc.Common.dll"), StringComparison.Ordinal);
+            foreach (var package in HostedPackages(common150))
+            {
+                var expected = ExternalBuildInputs.Single(input => Path.GetFileName(input.Path) == package.Name + ".dll"
+                    && input.Sha256 == package.AssemblyHash);
+                var matching = references.Where(reference => reference.Assembly.Name == package.Name).ToArray();
+                if (matching.Length != 1 || matching[0].File != expected || matching[0].Kind != MetadataImageKind.Assembly
+                    || matching[0].EmbedInteropTypes || matching[0].Aliases.Length != 0 && !matching[0].Aliases.SequenceEqual(GlobalAliases))
+                {
+                    throw new InvalidOperationException("Actual AdminGateway Csc reference differs from the admitted package: " + package.Name);
+                }
             }
         }
 
@@ -1130,6 +1250,11 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
     internal CompilerFile FingerprintCapturedInput(string path)
     {
+        if (path.StartsWith(ResolvedSdkDirectory + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            return CompilerFile.ReadSdk(path, ResolvedSdkDirectory);
+        }
+
         if (!path.EndsWith(".resx", StringComparison.Ordinal) && !CompilerCommonPackageInputAdmission.IsPackageInput(path))
         {
             return CompilerFile.Read(path);
@@ -1166,6 +1291,21 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
     internal static void VerifyIdentity(CompilerOwnerTarget target)
     {
+        var pinnedSdk = PinnedOwnerSdk(target.OwnerRepository);
+        if (pinnedSdk is not null && target.TargetFramework != "net11.0")
+        {
+            throw new InvalidOperationException("Owner framework is outside the finite accepted target contract.");
+        }
+
+        if (target.TargetFramework != "net10.0" && pinnedSdk is null
+            && (target.TargetFramework != "net11.0" || target.OwnerRepository is not
+                ("DKH.SearchWorker" or "DKH.CustomerService" or "DKH.ReferenceService" or "DKH.InventoryService"
+                or "DKH.ProductCatalogService" or "DKH.OrderService" or "DKH.CartService" or "DKH.DeliveryService"
+                or "DKH.CounterpartyService" or "DKH.AdminGateway")))
+        {
+            throw new InvalidOperationException("Owner framework is outside the finite accepted target contract.");
+        }
+
         var expected = target.OwnerRepository switch
         {
             "DKH.CommerceNetworkService" => "DKH.CommerceNetworkService.Api",
@@ -1175,24 +1315,65 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             "DKH.ReferenceService" => "DKH.ReferenceService.Api",
             "DKH.CustomerService" => "DKH.CustomerService.Api",
             "DKH.CounterpartyService" => "DKH.CounterpartyService.Api",
+            "DKH.OrderService" => "DKH.OrderService.Api",
+            "DKH.DeliveryService" when target.ExpectedCompilationName is
+                "DKH.DeliveryService.Infrastructure" or "DKH.DeliveryService.Application" => target.ExpectedCompilationName,
+            "DKH.AdminGateway" => "DKH.AdminGateway.Api",
+            "DKH.ApiManagementService" => "DKH.ApiManagementService.Api",
+            "DKH.LogisticsService" => "DKH.LogisticsService.Api",
+            "DKH.WarehouseService" => "DKH.WarehouseService.Api",
+            "DKH.StorefrontGateway" => "DKH.StorefrontGateway.Api",
+            "DKH.Platform" => "DKH.Platform.Storage",
             "DKH.SearchWorker" => "DKH.SearchWorker",
             _ => throw new InvalidOperationException("Owner is not part of the finite accepted target contract."),
         };
+        var projectDirectory = target.OwnerRepository == "DKH.Platform" ? "src/Storage/" + expected : expected;
         if (!IsEpoch(target.OwnerSourceRevision) || !Path.IsPathFullyQualified(target.RepositoryRoot)
             || target.ExpectedCompilationName != expected
-            || target.ApiProjectRelativePath != expected + "/" + expected + ".csproj")
+            || target.ApiProjectRelativePath != projectDirectory + "/" + expected + ".csproj"
+            || target.OwnerRepository == "DKH.Platform" && target.OwnerSourceRevision != "b25c8cdbec26d8c47ce4969c606d456cc83a72c2")
         {
             throw new InvalidOperationException("Owner/project/assembly/revision admission failed.");
         }
 
         RequireRegularPath(target.RepositoryRoot, target.RepositoryRoot);
-        RequireRegularPath(Path.Combine(target.RepositoryRoot, target.ApiProjectRelativePath), target.RepositoryRoot);
+        RequireRegularPath(target.ApiProject, target.RepositoryRoot);
         RequireRegularPath(Path.Combine(target.RepositoryRoot, "global.json"), target.RepositoryRoot);
-        if (!File.Exists(Path.Combine(target.RepositoryRoot, target.ApiProjectRelativePath)) || !File.Exists(Path.Combine(target.RepositoryRoot, "global.json")))
+        if (!File.Exists(target.ApiProject) || !File.Exists(Path.Combine(target.RepositoryRoot, "global.json")))
         {
             throw new InvalidOperationException("Admitted project/global input is missing.");
         }
+
+        if (pinnedSdk is not null)
+        {
+            var global = Path.Combine(target.RepositoryRoot, "global.json");
+            using var configuration = JsonDocument.Parse(CompilerCommonPackageInputAdmission.Read(global, target.RepositoryRoot, 16 * 1024));
+            if (!configuration.RootElement.TryGetProperty("sdk", out var sdk) || sdk.ValueKind != JsonValueKind.Object
+                || !sdk.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.String
+                || version.GetString() != pinnedSdk
+                || !sdk.TryGetProperty("rollForward", out var rollForward) || rollForward.ValueKind != JsonValueKind.String
+                || rollForward.GetString() != "disable"
+                || !sdk.TryGetProperty("allowPrerelease", out var allowPrerelease) || allowPrerelease.ValueKind != JsonValueKind.False)
+            {
+                throw new InvalidOperationException("Owner global.json does not pin the admitted SDK.");
+            }
+        }
     }
+
+    internal static void VerifyPinnedOwnerSdk(CompilerOwnerTarget target, string resolvedSdkVersion)
+    {
+        if (PinnedOwnerSdk(target.OwnerRepository) is { } expected && resolvedSdkVersion != expected)
+        {
+            throw new InvalidOperationException("Resolved SDK is outside the finite owner contract.");
+        }
+    }
+
+    private static string? PinnedOwnerSdk(string owner) => owner switch
+    {
+        "DKH.ApiManagementService" or "DKH.StorefrontGateway" => "11.0.100",
+        "DKH.LogisticsService" or "DKH.WarehouseService" => "11.0.101",
+        _ => null,
+    };
 
     internal static void RequireRegularPath(string path, string root)
     {
@@ -1215,7 +1396,12 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
     internal static AssemblyFingerprint ReadAssembly(string path)
     {
         using var stream = File.OpenRead(path);
-        using var pe = new PEReader(stream);
+        return ReadAssembly(stream);
+    }
+
+    internal static AssemblyFingerprint ReadAssembly(Stream stream)
+    {
+        using var pe = new PEReader(stream, PEStreamOptions.LeaveOpen);
         var metadata = pe.GetMetadataReader();
         return new(metadata.GetString(metadata.GetAssemblyDefinition().Name), metadata.GetGuid(metadata.GetModuleDefinition().Mvid));
     }
@@ -1358,7 +1544,14 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         var pathStart = authorityStart >= 0 ? normalized.IndexOf('/', authorityStart + 3) : -1;
         var authority = pathStart >= 0 ? normalized[(authorityStart + 3)..pathStart] : string.Empty;
         var hostAndPort = authority[(authority.LastIndexOf('@') + 1)..];
-        var expectedPath = (expectedOwner == "DKH.SearchWorker" ? "/gzdkh/workers/" : "/gzdkh/services/") + expectedOwner;
+        var group = expectedOwner switch
+        {
+            "DKH.AdminGateway" or "DKH.StorefrontGateway" => "gateways",
+            "DKH.Platform" => "libraries",
+            "DKH.SearchWorker" => "workers",
+            _ => "services",
+        };
+        var expectedPath = "/gzdkh/" + group + "/" + expectedOwner;
         return Uri.TryCreate(normalized, UriKind.Absolute, out var uri)
             && (uri.Host == "gitlab.xnata.com"
                 || (uri.Host == "gitlab.thetea.app" && uri.Scheme == "ssh" && uri.UserInfo == "git" && uri.IsDefaultPort)
@@ -1378,7 +1571,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         var loadedRoslyn = CompilerFile.Read(typeof(CSharpCompilation).Assembly.Location);
         var candidates = Directory.EnumerateDirectories(Path.Combine(dotnetRoot, "sdk"))
             .Where(directory => File.Exists(Path.Combine(directory, "Roslyn", "bincore", "Microsoft.CodeAnalysis.CSharp.dll")))
-            .Where(directory => CompilerFile.Read(Path.Combine(directory, "Roslyn", "bincore", "Microsoft.CodeAnalysis.CSharp.dll")).Sha256 == loadedRoslyn.Sha256)
+            .Where(directory => CompilerFile.ReadSdk(Path.Combine(directory, "Roslyn", "bincore", "Microsoft.CodeAnalysis.CSharp.dll"), directory).Sha256 == loadedRoslyn.Sha256)
             .ToArray();
         return candidates.Length == 1 ? candidates[0]
             : throw new InvalidOperationException("Loaded Roslyn does not identify one installed SDK closure.");
@@ -1388,7 +1581,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         CompilerOwnerTarget target, ImmutableArray<CompilerFile> sourceFiles)
     {
         var paths = new HashSet<string>(StringComparer.Ordinal);
-        var commonInputs = new Dictionary<string, CompilerFile>(StringComparer.Ordinal);
+        var exactPackageInputs = new Dictionary<string, CompilerFile>(StringComparer.Ordinal);
         for (var ancestor = new DirectoryInfo(Path.GetDirectoryName(projects[0])!); ancestor is not null; ancestor = ancestor.Parent)
         {
             var config = Path.Combine(ancestor.FullName, ".editorconfig");
@@ -1409,7 +1602,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         var packs = Path.Combine(Directory.GetParent(sdk)!.Parent!.FullName, "packs");
         foreach (var pack in Directory.EnumerateDirectories(packs).Where(path => Path.GetFileName(path).EndsWith(".Ref", StringComparison.Ordinal)))
         {
-            foreach (var version in Directory.EnumerateDirectories(pack).Where(path => Path.GetFileName(path).StartsWith("10.", StringComparison.Ordinal)))
+            foreach (var version in Directory.EnumerateDirectories(pack).Where(path => Path.GetFileName(path).StartsWith(target.TargetFramework == "net11.0" ? "11." : "10.", StringComparison.Ordinal)))
             {
                 foreach (var path in Directory.EnumerateFiles(version, "*.dll", SearchOption.AllDirectories))
                 {
@@ -1418,20 +1611,46 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             }
         }
 
+        if (target.OwnerRepository is "DKH.AdminGateway" or "DKH.StorefrontGateway")
+        {
+            // The OpenAPI generator receives XML documentation from the two prebuilt project references.
+            if (target.OwnerRepository == "DKH.StorefrontGateway")
+            {
+                var owner = target.OwnerRepository;
+                var expected = StorefrontGatewayDocumentationLayers.Select(layer =>
+                    Path.Combine(target.RepositoryRoot, owner + "." + layer, owner + "." + layer + ".csproj"));
+                if (!projects.Skip(1).Order(StringComparer.Ordinal).SequenceEqual(expected))
+                {
+                    throw new InvalidOperationException("StorefrontGateway documentation inputs differ from the exact owner graph.");
+                }
+            }
+
+            foreach (var project in projects.Skip(1))
+            {
+                var documentation = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", target.TargetFramework,
+                    Path.GetFileNameWithoutExtension(project) + ".xml");
+                RequireRegularPath(documentation, target.RepositoryRoot);
+                paths.Add(documentation);
+            }
+        }
+
         foreach (var project in projects)
         {
             foreach (var input in CompilerCommonPackageInputAdmission.ReadFiles(target, project, sourceFiles))
             {
-                paths.Add(input.Path);
-                if (commonInputs.TryGetValue(input.Path, out var prior) && prior != input)
-                {
-                    throw new InvalidOperationException("Common compiler package changed between owner projects.");
-                }
-
-                commonInputs[input.Path] = input;
+                AdmitExactPackageInput(input);
             }
 
             using var assets = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(project)!, "obj", "project.assets.json")));
+            if (target.OwnerRepository == "DKH.AdminGateway")
+            {
+                var current = assets.RootElement.GetProperty("libraries").TryGetProperty("DKH.Platform.Grpc.Common/1.5.0", out _);
+                foreach (var input in HostedPackages(current).SelectMany(package => ReadHostedPackageInputs(assets.RootElement, target.TargetFramework, package)))
+                {
+                    AdmitExactPackageInput(input);
+                }
+            }
+
             var folders = assets.RootElement.GetProperty("packageFolders").EnumerateObject().Select(item => item.Name).ToArray();
             foreach (var library in assets.RootElement.GetProperty("libraries").EnumerateObject()
                          .Where(item => item.Value.GetProperty("type").GetString() == "package"))
@@ -1455,7 +1674,104 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             }
         }
 
-        return [.. paths.Order(StringComparer.Ordinal).Select(path => commonInputs.TryGetValue(path, out var input) ? input : CompilerFile.Read(path))];
+        return [.. paths.Order(StringComparer.Ordinal).Select(path => exactPackageInputs.TryGetValue(path, out var input) ? input
+            : path.StartsWith(sdk + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? CompilerFile.ReadSdk(path, sdk)
+            : CompilerFile.Read(path))];
+
+        void AdmitExactPackageInput(CompilerFile input)
+        {
+            paths.Add(input.Path);
+            if (exactPackageInputs.TryGetValue(input.Path, out var prior) && prior != input)
+            {
+                throw new InvalidOperationException("Admitted compiler package changed between owner projects.");
+            }
+
+            exactPackageInputs[input.Path] = input;
+        }
+    }
+
+    internal static void VerifyAdditionalFiles(CompilerOwnerTarget target, IEnumerable<string> files)
+    {
+        if (target.OwnerRepository != "DKH.StorefrontGateway")
+        {
+            return;
+        }
+
+        var expected = StorefrontGatewayDocumentationLayers.Select(layer =>
+        {
+            var project = target.OwnerRepository + "." + layer;
+            return Path.Combine(target.RepositoryRoot, project, "bin", "Release", target.TargetFramework, project + ".xml");
+        });
+        if (!files.Order(StringComparer.Ordinal).SequenceEqual(expected, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException("StorefrontGateway Csc must include both owner documentation files exactly once.");
+        }
+    }
+
+    private static readonly string[] StorefrontGatewayDocumentationLayers = ["Application", "Infrastructure"];
+
+    private sealed record HostedPackage(string Name, string Version, string ContentHash, string ArchiveHash, string AssemblyHash);
+
+    private static HostedPackage[] HostedPackages(bool common150)
+        => [
+            common150 ? new("DKH.Platform.Storage", "2.3.0",
+                "BTAWDX3qDQcN7zV9iPxpxaX8/oGvo6iG/IeJ+svVfti52SXX9EjnBZK42fs5H3wDPSpRnIzQdmNdoXmg8khMvA==",
+                "c3fdb84296b43c54d62821171b30a2a4294e5b7947c0ae7e50197942a8bbc953",
+                "93421f176c76b3a85e1ef6e2066118197e750ad3680e98d9cc28df73bc468ff3")
+            : new("DKH.Platform.Storage", "2.0.3",
+                "Pl4+wVVWXXOfC9HTO7pE6QZgTc+htJ7ttRKUlRCm7wk9aIOVQrLbBIx/R8JztB6z/kBA0BpWhz90PFKnqQb8qQ==",
+                "11e8b03311a5b95def2a3b1624233c918831b175d85bda86f76db164472eabbf",
+                "d0762270f21579ffe6f6368dfa296c52539171d07a5c06a24e79cd5a67e6091f"),
+            new("DKH.CommerceNetworkService.Contracts", "1.54.0",
+                "/LnzQpBuBnIl224IPDhuuQ0MxYEs5ZHAnCZBBEYfjRGVzkxNse2sJjA9lq0sWbIC66a2FqUXEolPFNEMbZeahQ==",
+                "dca1939edd6bcae35c5435cbc6a2ece6075ca2fca8dba349db766273ad28b10a",
+                "0ec7d2bc047e1d81f925aaf990ea1518aa86704fc9e6f384ba6a742def9f1c04"),
+            common150 ? new("DKH.Platform.Grpc.Common", "1.5.0",
+                CompilerCommonPackageInputAdmission.Common150ContentHash,
+                CompilerCommonPackageInputAdmission.Common150ArchiveHash,
+                "304f062be2f18de654d7a8e5d3012810bcc5da1ecd38ef8bc9d950df09ecc5c6")
+            : new("DKH.Platform.Grpc.Common", "1.2.5",
+                CompilerCommonPackageInputAdmission.Common125ContentHash,
+                CompilerCommonPackageInputAdmission.Common125ArchiveHash,
+                "7ecae7958d1f7681d80f0b65ca9302d66b53545947fd1f37309a12146736534e"),
+        ];
+
+    private static CompilerFile[] ReadHostedPackageInputs(JsonElement assets, string framework, HostedPackage package)
+    {
+        var lowerName = package.Name.ToLowerInvariant();
+        var key = package.Name + "/" + package.Version;
+        var folder = lowerName + "/" + package.Version;
+        var dll = "lib/net10.0/" + package.Name + ".dll";
+        var archive = lowerName + "." + package.Version + ".nupkg";
+
+        if (!assets.GetProperty("libraries").TryGetProperty(key, out var library)
+            || library.GetProperty("type").GetString() != "package" || library.GetProperty("path").GetString() != folder
+            || library.GetProperty("sha512").GetString() != package.ContentHash
+            || !assets.GetProperty("targets").GetProperty(framework).GetProperty(key).GetProperty("compile").TryGetProperty(dll, out _))
+        {
+            throw new InvalidOperationException("AdminGateway must restore the approved publication: " + key);
+        }
+
+        var directories = assets.GetProperty("packageFolders").EnumerateObject()
+            .Select(entry => Path.GetFullPath(folder, entry.Name)).Where(Directory.Exists).ToArray();
+        if (directories.Length != 1)
+        {
+            throw new InvalidOperationException("AdminGateway hosted package has a missing or ambiguous physical root: " + key);
+        }
+
+        var packageRoot = directories[0];
+        var archivePath = Path.Combine(packageRoot, archive);
+        var assemblyPath = Path.Combine(packageRoot, dll);
+        RequireRegularPath(archivePath, packageRoot);
+        RequireRegularPath(assemblyPath, packageRoot);
+        var publication = CompilerFile.Read(archivePath);
+        var assembly = CompilerFile.Read(assemblyPath);
+        if (publication.Sha256 != package.ArchiveHash || assembly.Sha256 != package.AssemblyHash)
+        {
+            throw new InvalidOperationException("AdminGateway archive or assembly bytes differ from the approved publication: " + key);
+        }
+
+        return [publication, assembly];
     }
 
     private static readonly string[] RootBuildFiles = ["global.json", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "project.props", "project.targets", "nuget.config", ".editorconfig"];
@@ -1549,7 +1865,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             }
         }
 
-        Visit(project);
+        Visit(Path.GetFullPath(project));
         return [.. projects];
     }
 
