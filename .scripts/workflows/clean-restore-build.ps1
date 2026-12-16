@@ -58,34 +58,19 @@ if (-not $ProjectPath) {
 Write-Host "Configuration: $Configuration" -ForegroundColor White
 Write-Host ""
 
-# Step 0: Remove bin/obj directories
-Write-Host "Step 0/3: Remove build artifacts (bin/obj)" -ForegroundColor Cyan
-$projectRoot = if (Test-Path $ProjectPath -PathType Leaf) { Split-Path $ProjectPath -Parent } else { $ProjectPath }
-$binObjDirs = Get-ChildItem -Path $projectRoot -Recurse -Directory -Force |
-    Where-Object { $_.Name -eq "bin" -or $_.Name -eq "obj" }
-
-if ($binObjDirs) {
-    Write-Host "  Removing $($binObjDirs.Count) directories..." -ForegroundColor Gray
-    $binObjDirs | ForEach-Object { Remove-Item -Path $_.FullName -Recurse -Force }
-    Write-Host "  Done" -ForegroundColor Green
-} else {
-    Write-Host "  No bin/obj directories found" -ForegroundColor Green
-}
-Write-Host ""
-
 # Step 1: Clean
 Write-Host "Step 1/3: Clean" -ForegroundColor Cyan
-Invoke-DotNetClean -ProjectPath $ProjectPath -Configuration $Configuration
+Invoke-DotNetClean -ProjectPath $ProjectPath -Configuration $Configuration -ErrorAction Stop
 Write-Host ""
 
 # Step 2: Restore
 Write-Host "Step 2/3: Restore" -ForegroundColor Cyan
-Invoke-DotNetRestore -ProjectPath $ProjectPath
+Invoke-DotNetRestore -ProjectPath $ProjectPath -ErrorAction Stop
 Write-Host ""
 
 # Step 3: Build
 Write-Host "Step 3/3: Build" -ForegroundColor Cyan
-Invoke-DotNetBuild -ProjectPath $ProjectPath -Configuration $Configuration -NoRestore
+Invoke-DotNetBuild -ProjectPath $ProjectPath -Configuration $Configuration -NoRestore -ErrorAction Stop
 Write-Host ""
 
 Write-Host "════════════════════════════════════════" -ForegroundColor Green
