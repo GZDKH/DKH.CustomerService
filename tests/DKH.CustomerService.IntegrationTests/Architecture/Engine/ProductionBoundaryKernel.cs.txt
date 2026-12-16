@@ -24,9 +24,113 @@ internal static class ProductionBoundaryKernel
     internal static ProductionAnalysis Analyze(CSharpCompilation compilation, ProductionRoles roles)
     {
         SemanticCompilationFixture.RequireCompilation(compilation);
-        INamedTypeSymbol Resolve(string name) => compilation.GetTypeByMetadataName(name)
-            ?? throw new InvalidOperationException("Missing or ambiguous boundary role: " + name);
-        var transport = Resolve(roles.Transport);
+        var member = ResolveTransportMethod(compilation, roles);
+        var origin = ReadMethodBody(compilation, member);
+        var memberId = member.GetDocumentationCommentId() ?? throw new InvalidOperationException("Member identity missing.");
+        return AnalyzeOperation(compilation, roles, origin, member.ContainingType, memberId, useEf: true);
+    }
+
+    internal static ProductionAnalysis AnalyzeHostedRoute(CSharpCompilation compilation, ProductionRoles roles,
+        string httpVerb, string handlerName, bool useEf)
+    {
+        SemanticCompilationFixture.RequireCompilation(compilation);
+        if (string.IsNullOrWhiteSpace(roles.MethodDeclarationId) || string.IsNullOrWhiteSpace(handlerName))
+        {
+            throw new InvalidOperationException("Hosted registration and local handler require exact identities.");
+        }
+
+        var registration = ResolveTransportMethod(compilation, roles);
+        var routeMethod = httpVerb switch
+        {
+            "GET" => "MapGet",
+            "POST" => "MapPost",
+            "PUT" => "MapPut",
+            "DELETE" => "MapDelete",
+            _ => throw new InvalidOperationException("Unsupported hosted HTTP method."),
+        };
+        var extensions = ResolveRouteBuilderExtensions(compilation);
+        if (!registration.IsExtensionMethod || ReadMethodBody(compilation, registration) is not IMethodBodyOperation { BlockBody: { } body })
+        {
+            throw new InvalidOperationException("Hosted registration must have an extension method body.");
+        }
+
+        var calls = Walk(body).OfType<IInvocationOperation>().Where(call =>
+            SymbolEqualityComparer.Default.Equals((call.TargetMethod.ReducedFrom ?? call.TargetMethod).ContainingType, extensions))
+            .ToArray();
+        var returns = body.Operations.OfType<IReturnOperation>().ToArray();
+        if (calls.Length != 1 || calls[0].TargetMethod.Name != routeMethod || returns.Length != 1
+            || returns[0].Syntax is not ReturnStatementSyntax returnedStatement
+            || compilation.GetSemanticModel(returnedStatement.SyntaxTree).AnalyzeControlFlow(returnedStatement)
+                is not { Succeeded: true, StartPointIsReachable: true }
+            || !ReturnsHostedRoute(returns[0].ReturnedValue, calls[0]))
+        {
+            throw new InvalidOperationException("Hosted registration must return one framework route with the expected HTTP method.");
+        }
+
+        var route = calls[0];
+        var endpoints = route.Instance ?? route.Arguments.SingleOrDefault(argument => argument.Parameter?.Name == "endpoints")?.Value;
+        var pattern = route.Arguments.SingleOrDefault(argument => argument.Parameter?.Name == "pattern")?.Value;
+        if (!Forwards(endpoints, registration.Parameters[0])
+            || !Forwards(pattern, registration.Parameters.SingleOrDefault(parameter => parameter.Name == "pattern")))
+        {
+            throw new InvalidOperationException("Hosted registration must forward its own route builder and pattern.");
+        }
+
+        var handlers = body.Operations.OfType<ILocalFunctionOperation>()
+            .Where(handler => string.Equals(handler.Symbol.Name, handlerName, StringComparison.Ordinal)).ToArray();
+        var handler = route.Arguments.SingleOrDefault(argument => argument.Parameter?.Name is "handler" or "requestDelegate")?.Value;
+        if (UnwrapConversion(handler) is not IDelegateCreationOperation { Target: IMethodReferenceOperation named }
+            || handlers.Length != 1 || handlers[0].Body is not { } handlerBody
+            || !SymbolEqualityComparer.Default.Equals(named.Method, handlers[0].Symbol))
+        {
+            throw new InvalidOperationException("Hosted registration must bind its own exact named local handler.");
+        }
+
+        return AnalyzeOperation(compilation, roles, handlerBody, registration.ContainingType,
+            roles.MethodDeclarationId + ":local:" + handlerName, useEf);
+
+        static bool Forwards(IOperation? value, IParameterSymbol? parameter)
+            => parameter is not null && UnwrapConversion(value) is IParameterReferenceOperation reference
+                && SymbolEqualityComparer.Default.Equals(reference.Parameter, parameter);
+    }
+
+    private static bool ReturnsHostedRoute(IOperation? returnedValue, IInvocationOperation route)
+    {
+        while (UnwrapConversion(returnedValue) is IInvocationOperation invocation)
+        {
+            if (ReferenceEquals(invocation, route))
+            {
+                return true;
+            }
+
+            var method = invocation.TargetMethod.ReducedFrom ?? invocation.TargetMethod;
+            if (!method.IsExtensionMethod || !method.ContainingAssembly.Name.StartsWith("Microsoft.AspNetCore.", StringComparison.Ordinal)
+                || method.Name is not ("WithTags" or "WithName" or "WithSummary" or "WithDescription"
+                    or "Accepts" or "Produces" or "ProducesProblem" or "DisableAntiforgery"))
+            {
+                return false;
+            }
+
+            returnedValue = invocation.Instance ?? invocation.Arguments.SingleOrDefault(argument => argument.Parameter?.Ordinal == 0)?.Value;
+        }
+
+        return false;
+    }
+
+    private static IOperation? UnwrapConversion(IOperation? operation)
+    {
+        while (operation is IConversionOperation conversion)
+        {
+            operation = conversion.Operand;
+        }
+
+        return operation;
+    }
+
+    private static IMethodSymbol ResolveTransportMethod(CSharpCompilation compilation, ProductionRoles roles)
+    {
+        var transport = compilation.GetTypeByMetadataName(roles.Transport)
+            ?? throw new InvalidOperationException("Missing or ambiguous boundary role: " + roles.Transport);
         var methods = transport.GetMembers(roles.Method).OfType<IMethodSymbol>().ToArray();
         if (roles.MethodDeclarationId is { } declarationId)
         {
@@ -45,24 +149,32 @@ internal static class ProductionBoundaryKernel
             throw new InvalidOperationException("Selected operation must resolve exactly once.");
         }
 
-        var member = methods[0];
-        var reference = member.DeclaringSyntaxReferences[0];
-        var model = compilation.GetSemanticModel(reference.SyntaxTree);
-        var root = model.GetOperation(reference.GetSyntax())
+        return methods[0];
+    }
+
+    private static IOperation ReadMethodBody(CSharpCompilation compilation, IMethodSymbol method)
+    {
+        var reference = method.DeclaringSyntaxReferences.Single();
+        return compilation.GetSemanticModel(reference.SyntaxTree).GetOperation(reference.GetSyntax())
             ?? throw new InvalidOperationException("Selected operation body is unresolved.");
-        var memberId = member.GetDocumentationCommentId() ?? throw new InvalidOperationException("Member identity missing.");
-        return AnalyzeOperation(compilation, roles, root, transport, memberId, useEf: true);
+    }
+
+    private static INamedTypeSymbol ResolveRouteBuilderExtensions(CSharpCompilation compilation)
+    {
+        var extensions = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions");
+        if (extensions?.ContainingAssembly.Identity.Name != "Microsoft.AspNetCore.Routing")
+        {
+            throw new InvalidOperationException("Minimal API registration role is unresolved.");
+        }
+
+        return extensions;
     }
 
     internal static ProductionAnalysis AnalyzeMapPost(CSharpCompilation compilation, ProductionRoles roles,
         string sourcePath, string route, bool useEf)
     {
         SemanticCompilationFixture.RequireCompilation(compilation);
-        var extensions = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions");
-        if (extensions?.ContainingAssembly.Identity.Name != "Microsoft.AspNetCore.Routing")
-        {
-            throw new InvalidOperationException("Minimal API registration role is unresolved.");
-        }
+        var extensions = ResolveRouteBuilderExtensions(compilation);
 
         var matches = compilation.SyntaxTrees.SelectMany(tree =>
         {
@@ -134,7 +246,7 @@ internal static class ProductionBoundaryKernel
         var findings = new List<ProductionFinding>();
         var delegations = 0;
         var technical = 0;
-        foreach (var operation in Expand(root, new HashSet<ISymbol>(SymbolEqualityComparer.Default)))
+        foreach (var operation in Expand(root, new HashSet<ISymbol>(capacity: 0, SymbolEqualityComparer.Default)))
         {
             if (operation.Kind == OperationKind.Invalid)
             {
