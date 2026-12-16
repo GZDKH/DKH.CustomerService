@@ -1,6 +1,6 @@
 # Customer runtime verification
 
-Source revisions are recorded in the [focused review](../../../docs/security-reviews/62-dotnet11.json) against 03990c3c74138a026f79c07964c2755dc88a85f8. Tests used SDK 11.0.101 on macOS ARM64.
+Source revisions are recorded in the [focused review](../../../docs/security-reviews/62-dotnet11.json) against 9abb35edd773dcfef643a0a1d9a9d98e5a54d8b0. Tests used SDK 11.0.101 on macOS ARM64.
 
 ## Passing checks
 
@@ -10,8 +10,12 @@ Source revisions are recorded in the [focused review](../../../docs/security-rev
 - Five resource type cases passed, including rejection of case variants. Seven account metrics tests and two product collection privacy tests also passed. The import dictionary retains ordinal case-insensitive matching. The grant allowlist retains ordinal comparison. Compiler traversal collections retain Roslyn symbol equality. No assertions, transport roles or engine bytes were removed or relaxed.
 - GitLab CI lint returned zero errors and warnings. The merged configuration includes the SDK override, native integration job and both required Customer evidence files. The temporary restore scripts match Infrastructure e46bbd3f3146f6dec8b7e94361af3b3e25510be3.
 
-## Blocking result
+## Customer compiler evidence
 
-`dotnet test DKH.CustomerService.slnx -c Release --no-build` exited 1. Of 667 tests, 625 passed and 42 failed with zero skips. Application passed 160/160. Integration passed 465/507. All failures were CustomerTransportBoundaryTests. The first failure is a DirectoryNotFoundException for `DKH.CustomerService.Application/bin/Release/net10.0/DKH.CustomerService.Application.dll`. The immutable SemanticCompilationFixture.cs.txt lines 963–971 resolve net10.0 and try to verify its PDB. Actual server outputs use net11.0. Neither compiler-evidence.json nor production-roles.json was produced.
+On the original branch at ebbed724, 625 tests passed and 42 failed. The old engine from Commerce 98bd8279 required net10.0 server paths and admitted Common only through 1.2.5.
 
-The accepted engine manifest SHA256 is d06b84dae35eaf7aac0076f4543ad25cc2ea7f9cf2238cb7ce9e0d7941588658 from CommerceNetworkService 98bd8279. Its package admission also lists Common only through 1.2.5 while Customer restores 1.5.0. [Commerce !337](https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/merge_requests/337) targets SearchWorker. Customer requires its own canonical .NET 11 and Common 1.5.0 admission, retained net10.0 client references and an accepted AgentRules publisher manifest. Rebind through the owner workflow and rerun the entire suite and both artifact checks before qualification. Track image checks and delivery on [#62](https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/62).
+Customer main 9abb35ed includes the immutable bundle from [Commerce !337](https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/merge_requests/337) at 7b0d3d23. [AgentRules !1815](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/merge_requests/1815) published its binding in [protected main pipeline 61675](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/pipelines/61675). The manifest SHA-256 is 0e828998813144c6e69cb39c5e9556791d26174325193191cdf16ccf34720a67. The Customer test adapter explicitly requests net11.0. No test engine file differs from Customer main.
+
+After integrating main, `dotnet test DKH.CustomerService.slnx -c Release --no-build` passed all 667 tests with zero skips. The 160 application and 507 integration cases include all 43 CustomerTransportBoundaryTests. The run produced fresh `compiler-evidence.json` and `production-roles.json` under `tests/DKH.CustomerService.IntegrationTests/obj/a71-customer57/`. Both identify the Customer API and net11.0. The compiler resolved SDK 11.0.101 and the roles report records the accepted binding and 88 operations.
+
+[Customer #62](https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/62) tracks the exact committed revision, repeated qualification, image, review, CI and runtime verification. The integration job must retain both files on the reviewed source and main.

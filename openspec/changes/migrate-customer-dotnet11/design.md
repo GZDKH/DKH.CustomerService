@@ -12,4 +12,4 @@ Keep Contracts 1.13.0 on net10.0 with C# 14, EF Core and local CLI 10.0.15, Npgs
 
 ## Risks / Trade-offs
 
-The accepted engine from CommerceNetworkService 98bd8279 reads net10.0 assets and admits Common through 1.2.5. The current project graph uses Common 1.5.0. Commerce !337 covers SearchWorker. Customer requires explicit canonical support for its own inputs and a new admitted manifest from AgentRules. Keep all checks mandatory and the MR in Draft while any evidence is missing. Roll back by restoring the previous image.
+The previous engine from CommerceNetworkService 98bd8279 read net10.0 assets and admitted Common through 1.2.5. The replacement uses the unmodified A7.1 v2 bundle from protected Commerce main 7b0d3d23, with Customer server inputs on net11.0 and Common 1.5.0. The engine derives the net10.0 Contracts input from the API restore graph. Full qualification requires the published AgentRules #313 binding and both Customer compiler artifacts. Keep all checks mandatory and the MR in Draft while evidence is missing. Roll back by restoring the previous image.
