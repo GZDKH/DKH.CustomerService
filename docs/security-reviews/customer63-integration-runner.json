@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "method": "focused-review",
+  "result": "passed",
+  "capability_unavailable": true,
+  "base_sha": "33448fb3adeeefa57fcf0fff93f09bf65552a91f",
+  "reviewed_blobs": {
+    ".gitlab-ci.yml": "09bce2ca6c4e86b9f234f6f74b694702c01a23d2",
+    "docs/discovery/customer63-integration-runner.md": "aa351949a934f2cb61596289cfc9d041e7a69287"
+  },
+  "checks": [
+    {
+      "result": "passed",
+      "evidence": "GitLab lint confirmed only the online runner with the compatible bridge matches the integration job. No host networking or runner settings changed."
+    },
+    {
+      "result": "passed",
+      "evidence": "Diff against main preserves the pinned include, isolation, resource reaper, full integration suite and required compiler artifacts. No runtime change."
+    }
+  ]
+}
