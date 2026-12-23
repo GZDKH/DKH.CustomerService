@@ -15,7 +15,7 @@ Customer profile, addresses, and wishlist management microservice for Telegram M
 
 ## Quick Start
 
-Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. The tool manifest pins dotnet-ef 10.0.15 to match EF Core. The API container runs ASP.NET Core 11.0.1.
+Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. Keep `DKH_DOTNET_EF_VERSION` in the CI job template `.dotnet-build` aligned with `dotnet-ef` in `.config/dotnet-tools.json` when updating EF Core. The API container runs ASP.NET Core 11.0.1.
 
 ```bash
 # Restore and build

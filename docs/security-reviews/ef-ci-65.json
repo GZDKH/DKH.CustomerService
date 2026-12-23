@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "method": "focused-review",
+  "result": "passed",
+  "capability_unavailable": true,
+  "base_sha": "39c13d0f6ca880cb97e45daaffffbe010a1fabeb",
+  "reviewed_blobs": {
+    ".gitlab-ci.yml": "f09ce56febaded7c790c936a25220e8da0cedd20"
+  },
+  "checks": [
+    {
+      "result": "passed",
+      "evidence": "Compared the inherited e46bbd3f SDK job and local manifest. CI declares only the existing stable 10.0.15 value. No commands, runner tags, credentials, images, job rules or migration checks changed."
+    },
+    {
+      "result": "passed",
+      "evidence": "Native dotnet tool list --local confirmed 10.0.15. Parsed the CI YAML, matched one dotnet-ef dependency using Renovate 44.264.1 and the Infrastructure !1023 manager and simulated patch 10.0.16. Verified all pre-existing CI bytes remain intact."
+    }
+  ]
+}
