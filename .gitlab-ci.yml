@@ -9,6 +9,8 @@ include:
     file: '/ci-cd/gitlab/dotnet-service.gitlab-ci.yml'
 
 .dotnet-build:
+  variables:
+    DKH_DOTNET_EF_VERSION: "10.0.15"
   image: mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d
 
 variables:
