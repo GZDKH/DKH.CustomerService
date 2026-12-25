@@ -944,7 +944,7 @@ internal sealed record CompilerOwnerTarget(string OwnerRepository, string OwnerS
 
     internal static CompilerOwnerTarget Commerce(string root)
         => new("DKH.CommerceNetworkService", CompilerTargetAdmission.ReadSourceEpoch(root, "DKH.CommerceNetworkService"), root,
-            "DKH.CommerceNetworkService.Api/DKH.CommerceNetworkService.Api.csproj", "DKH.CommerceNetworkService.Api");
+            "DKH.CommerceNetworkService.Api/DKH.CommerceNetworkService.Api.csproj", "DKH.CommerceNetworkService.Api", "net11.0");
 }
 
 internal sealed record CompilerFile(string Path, string Sha256, long Bytes)
@@ -1291,7 +1291,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
     internal static void VerifyIdentity(CompilerOwnerTarget target)
     {
-        var pinnedSdk = PinnedOwnerSdk(target.OwnerRepository);
+        var pinnedSdk = PinnedOwnerSdk(target);
         if (pinnedSdk is not null && target.TargetFramework != "net11.0")
         {
             throw new InvalidOperationException("Owner framework is outside the finite accepted target contract.");
@@ -1299,7 +1299,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
         if (target.TargetFramework != "net10.0" && pinnedSdk is null
             && (target.TargetFramework != "net11.0" || target.OwnerRepository is not
-                ("DKH.SearchWorker" or "DKH.CustomerService" or "DKH.ReferenceService" or "DKH.InventoryService"
+                ("DKH.CommerceNetworkService" or "DKH.SearchWorker" or "DKH.CustomerService" or "DKH.ReferenceService" or "DKH.InventoryService"
                 or "DKH.ProductCatalogService" or "DKH.OrderService" or "DKH.CartService" or "DKH.DeliveryService"
                 or "DKH.CounterpartyService" or "DKH.AdminGateway")))
         {
@@ -1317,7 +1317,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             "DKH.CounterpartyService" => "DKH.CounterpartyService.Api",
             "DKH.OrderService" => "DKH.OrderService.Api",
             "DKH.DeliveryService" when target.ExpectedCompilationName is
-                "DKH.DeliveryService.Infrastructure" or "DKH.DeliveryService.Application" => target.ExpectedCompilationName,
+                "DKH.DeliveryService.Infrastructure" or "DKH.DeliveryService.Application" or "DKH.DeliveryService.Api" => target.ExpectedCompilationName,
             "DKH.AdminGateway" => "DKH.AdminGateway.Api",
             "DKH.ApiManagementService" => "DKH.ApiManagementService.Api",
             "DKH.LogisticsService" => "DKH.LogisticsService.Api",
@@ -1362,16 +1362,16 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
     internal static void VerifyPinnedOwnerSdk(CompilerOwnerTarget target, string resolvedSdkVersion)
     {
-        if (PinnedOwnerSdk(target.OwnerRepository) is { } expected && resolvedSdkVersion != expected)
+        if (PinnedOwnerSdk(target) is { } expected && resolvedSdkVersion != expected)
         {
             throw new InvalidOperationException("Resolved SDK is outside the finite owner contract.");
         }
     }
 
-    private static string? PinnedOwnerSdk(string owner) => owner switch
+    private static string? PinnedOwnerSdk(CompilerOwnerTarget target) => target.OwnerRepository switch
     {
-        "DKH.ApiManagementService" or "DKH.StorefrontGateway" => "11.0.100",
-        "DKH.LogisticsService" or "DKH.WarehouseService" => "11.0.101",
+        "DKH.ApiManagementService" or "DKH.StorefrontGateway" or "DKH.LogisticsService" or "DKH.WarehouseService" => "11.0.101",
+        "DKH.DeliveryService" when target.ExpectedCompilationName == "DKH.DeliveryService.Api" => "11.0.101",
         _ => null,
     };
 

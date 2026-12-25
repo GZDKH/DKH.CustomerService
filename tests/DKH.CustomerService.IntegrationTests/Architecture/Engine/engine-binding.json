@@ -3,18 +3,18 @@
   "interface_contract_version": "a71-test-private-engine-v2",
   "origin_project_id": 61,
   "origin_repository": "gzdkh/services/DKH.CommerceNetworkService",
-  "source_commit": "7b0d3d231f5ec7d63f7bad3fb2d14c1af453063a",
-  "source_tree": "24af1c319436e671a78f79303a3df1ceb703ec6f",
+  "source_commit": "7feb11a3a5d0ce8c5bb54026b0dacb1bfe7c236d",
+  "source_tree": "bc41c27a2424c9311329418ff597ef3d66ed6256",
   "producer_delivery": {
-    "MR_url": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/merge_requests/337",
+    "MR_url": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/merge_requests/377",
     "MR_state": "merged",
-    "source_pipeline_url": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/pipelines/61498",
+    "source_pipeline_url": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/pipelines/64460",
     "source_pipeline_state": "success",
-    "authoritative_main_pipeline_url": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/pipelines/61622",
+    "authoritative_main_pipeline_url": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/pipelines/64469",
     "authoritative_main_pipeline_state": "success",
-    "source_review_sha256": "e0c84016af989ff05ee3734e11c3c730b2ae318fa5508d3b3593b10b1a583573",
-    "main_review_sha256": "296c25bd388211f39d7680162b70ed2112f27f65db8ebcca185cb6dfa331ed7f",
-    "own_cleanup_receipt_sha256": "67bf7d7a5a2cd5c1ce54852ff166fd3938d8a871b6b6fb2bc9480767b63b7dba"
+    "source_review_sha256": "919c449111c3c2115862f9e43f434df93b2ce674542822bce1d702b8a4394bd4",
+    "main_review_sha256": "ca2befb9d94b8fefac7df81d78d4aa4cac31f40ed7309f41a0bac078cf849091",
+    "own_cleanup_receipt_sha256": "c25effa927bcd4f190832c28fa7dba3a404fd175b1ee3390e8d77b76867d54f2"
   },
   "engine_members": [
     {
@@ -23,23 +23,23 @@
       "sha256": "6bda2f78b584653bdbd00b0ea26804e6027d58dc5ab48a3a380bae35fffb3942",
       "bytes": 22644,
       "regular_mode": "100644",
-      "source_uri": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/blob/7b0d3d231f5ec7d63f7bad3fb2d14c1af453063a/tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/ProductionBoundaryKernel.cs"
+      "source_uri": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/blob/7feb11a3a5d0ce8c5bb54026b0dacb1bfe7c236d/tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/ProductionBoundaryKernel.cs"
     },
     {
       "canonical_path": "tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/SemanticCompilationFixture.cs",
       "bundle_name": "SemanticCompilationFixture.cs.txt",
-      "sha256": "5a9847215d44164a237b93c5fd70ae492a33a8c0cfd2c5edfb1f3a4526793197",
-      "bytes": 102809,
+      "sha256": "6466f7a96848b0252bb4b56869fc6a8759bd932e374d6ef9f937dcdd26430df3",
+      "bytes": 102970,
       "regular_mode": "100644",
-      "source_uri": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/blob/7b0d3d231f5ec7d63f7bad3fb2d14c1af453063a/tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/SemanticCompilationFixture.cs"
+      "source_uri": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/blob/7feb11a3a5d0ce8c5bb54026b0dacb1bfe7c236d/tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/SemanticCompilationFixture.cs"
     },
     {
       "canonical_path": "tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/CompilerCommonPackageInputAdmission.cs",
       "bundle_name": "CompilerCommonPackageInputAdmission.cs.txt",
-      "sha256": "88b87f672768c5f9bc3c84e1a73cc740b7245ca263f9173a2431fd9396bfacd4",
-      "bytes": 44896,
+      "sha256": "bcfce824021d09e67a71279a1db1ab8723b58c04db21a0b141876f9aeb74bb38",
+      "bytes": 62682,
       "regular_mode": "100644",
-      "source_uri": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/blob/7b0d3d231f5ec7d63f7bad3fb2d14c1af453063a/tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/CompilerCommonPackageInputAdmission.cs"
+      "source_uri": "https://gitlab.xnata.com/gzdkh/services/DKH.CommerceNetworkService/-/blob/7feb11a3a5d0ce8c5bb54026b0dacb1bfe7c236d/tests/DKH.CommerceNetworkService.IntegrationTests/Architecture/CompilerCommonPackageInputAdmission.cs"
     }
   ]
 }

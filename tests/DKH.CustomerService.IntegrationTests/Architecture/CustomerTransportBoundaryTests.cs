@@ -11,7 +11,7 @@ namespace DKH.CustomerService.IntegrationTests.Architecture;
 
 public sealed partial class CustomerTransportBoundaryTests
 {
-    private const string EngineManifestSha256 = "0e828998813144c6e69cb39c5e9556791d26174325193191cdf16ccf34720a67";
+    private const string EngineManifestSha256 = "83fa421634763b6b773cce3731bbd43422c5c7f6627ac2c83f9900255867a2ba";
     private static readonly JsonSerializerOptions EvidenceJsonOptions = new() { WriteIndented = true };
 
     [Fact]
