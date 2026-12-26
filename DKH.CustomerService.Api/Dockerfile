@@ -2,6 +2,10 @@
 # See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
+ARG DKH_PACKAGE_HELPERS=registry.xnata.com/gzdkh/infra/dkh.infrastructure@sha256:46779d4096b8a094863ede54321ae059cb4378c7d81850e856fb79246bea12da
+ARG DKH_HELPERS_PLATFORM=linux/amd64
+FROM --platform=$DKH_HELPERS_PLATFORM ${DKH_PACKAGE_HELPERS} AS dkh_packages
+
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS base
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 USER $APP_UID
@@ -34,12 +38,7 @@ COPY ["nuget.config", "."]
 
 COPY ["project.props", "."]
 
-# Copy NuGet authentication scripts from service directory
-# These scripts are synced from DKH.Infrastructure via sync-docker-scripts.ps1
-COPY [".docker-scripts/configure-nuget-restore.sh", "/tmp/"]
-COPY [".docker-scripts/configure-nuget-sources.sh", "/tmp/"]
-COPY [".docker-scripts/configure-gitlab-nuget.sh", "/tmp/"]
-COPY [".docker-scripts/configure-github-nuget.sh", "/tmp/"]
+COPY --from=dkh_packages /nuget/ /tmp/
 
 # Install Cloudflare Origin CA cert (if provided) for HTTPS trust to GitLab registry
 RUN --mount=type=secret,id=cloudflare_ca \
