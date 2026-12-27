@@ -13,10 +13,19 @@ include:
     DKH_DOTNET_EF_VERSION: "10.0.16"
   image: mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
 
+.customer-dotnet11-prerequisites:
+  image: registry.xnata.com/gzdkh/infra/dkh.infrastructure@sha256:3969bec50e6c8422fd13f85c2b1cbfab3b55a4d126ee69283ffea80b0e48fa02
+  variables:
+    DKH_CI_SQLITE_PREINSTALLED: "1"
+
 variables:
   COMPOSE_SERVICE_NAME: "customer-service"
 
+build-test:
+  extends: [.dotnet-build-test, .customer-dotnet11-prerequisites]
+
 integration-test:
+  extends: [.dotnet-integration-test, .customer-dotnet11-prerequisites]
   tags: [dkh, dkh-dotnet-build]
   rules:
     - !reference [.dotnet-native-admission, rules]
