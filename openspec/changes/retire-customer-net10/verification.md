@@ -16,36 +16,31 @@ tracks the final commit, CI and live evidence.
   Infrastructure 25f556b7. The integration job retains both tags, native
   admission, protected main execution and the two mandatory artifact checks.
 - Pack an isolated copy in Release with `Version` and `PackageVersion` set
-  to 2.0.0 as in the pinned publisher. The pre-commit NuGet archive SHA256
-  was `80fba7b8755fe0d6ba8a920b4cdd0aa3f4cae5be193a3213d551bee576d70f40`.
-  It contains one net11.0 assembly and dependency group. Its 24 schemas
-  match the generated inputs byte for byte, including all customer imports.
-  The 14 other files remain outside the generator and package.
+  to 2.0.0 as in the pinned publisher. Compare archive entries to the
+  published 1.13.0 package after changing the framework directory to
+  net11.0. Require one assembly, its XML documentation and a single
+  net11.0 dependency group. Reject raw schema files.
+- Compare every Protobuf item against the base commit. All 24 active
+  inputs are unchanged. The 14 inactive sources remain excluded.
+  Compare the 234 exported types and 24 serialized descriptor fingerprints
+  against 1.13.0. The combined reference report SHA256 is
+  `7efa9bc0b04e3e81698b1c219295009dc2c40a0d01042c0e19a8ab63b8970f55`.
 
 ## Client coverage
 
-Use a separate archive of each protected main revision below. Replace only
-the central CustomerService.Contracts version from 1.13.0 to 2.0.0. Add the
-candidate feed to normal sources with an isolated package cache, force
-restore and build the full Release solution. Inspect each API's assets,
-dependency manifest and output assembly against the actual package.
+Use separate archives of AdminGateway, McpGateway, StorefrontGateway,
+DeliveryService, NotificationService, OrderService, PaymentService and
+SubscriptionService. Change only the central CustomerService.Contracts
+version from 1.13.0 to 2.0.0. Add the candidate feed to normal sources
+with an isolated cache, force restore and build each full Release solution.
+Check each API's assets, dependency manifest and output DLL against the
+actual package.
 
-| Repository | Main revision |
-| --- | --- |
-| DKH.AdminGateway | 1d603d11bcec1a2aeba3590a22488e11d9765dc0 |
-| DKH.McpGateway | 70fa57f55bd6bd156f35648a2d9727cffb50e0f6 |
-| DKH.StorefrontGateway | 461049714ec2f486307867a823e5001be5ea2766 |
-| DKH.DeliveryService | 3f2b8b6319c775bcdf43726e584192cbaddfb1a4 |
-| DKH.NotificationService | d7f49877083ed0ad9653055c45ecbbc36c7bfcf8 |
-| DKH.OrderService | f565a499b42f147c20550fa057b3f9fb08c51e97 |
-| DKH.PaymentService | 522bc0f1819ae386ec64e0165c27057575325a71 |
-| DKH.SubscriptionService | 80f026f458fdb34444b06a5555d4da3a5a44a5ef |
-
-All eight solutions built. The direct project references and API manifests
-selected lib/net11.0 for compile and runtime. All API copies matched the
-packed DLL SHA256 `bdd0c9a519195a23b5669cee3153aebba4050023bfefe75cefa1b7f56a6baa2c`.
-PaymentService reported NU1903 for its YamlDotNet 16.3.0 test dependency.
-No consumer repositories were edited.
+[The earlier rehearsal](https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/71#note_175453)
+passed all eight client builds. That trial included raw schema files. It
+was never published. Repeat on the final commit with the original package
+layout and record the archive hash and eight source revisions in issue #71.
+Repeat again on the real registry package after publication.
 
 ## Compiler evidence
 

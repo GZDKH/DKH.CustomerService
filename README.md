@@ -10,8 +10,11 @@ Customer profile, addresses, and wishlist management microservice for Telegram M
 ## Generated client
 
 DKH.CustomerService.Contracts 2.0.0 requires .NET 11. Upgrade callers before
-changing their package version. The wire API remains unchanged. The package
-includes all 24 protobuf inputs used to generate the client.
+changing their package version. The wire API remains unchanged. Like 1.13.0, the
+package contains the generated client and its XML documentation. Keep the
+24 active protobuf sources in the repository. Compare them with the base
+commit and check the generated descriptors against the previous client.
+Do not publish raw schema files.
 
 The repository builds the local Contracts project as 1.0.0 for compiler
 verification. Release packaging passes the version from

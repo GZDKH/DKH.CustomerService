@@ -9,8 +9,10 @@ registry package has an independent release lifecycle controlled by version.json
 
 Remove the framework, language and analyzer exceptions. Keep the 1.0.0
 project identity for the API. Pass 2.0.0 to the release pack command only.
-Use the existing Protobuf items as package entries so legacy schemas outside
-the generation set cannot become new package inputs.
+Retain the 1.13.0 package layout with the framework directory updated
+to net11.0. The 24 active Protobuf items remain generation inputs only.
+Verify their source bytes and compiled descriptors without publishing raw
+schemas or their comments. Keep the 14 inactive schemas excluded.
 
 Infrastructure 25f556b7 supplies SDK 11.0.101 and the same preinstalled
 SQLite native image. Use its EF CLI 11.0.0 locally too. Retain the existing

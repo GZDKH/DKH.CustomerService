@@ -12,7 +12,8 @@ The customer service SHALL run on .NET 11 while preserving current client contra
 #### Scenario: Released client
 
 - **WHEN** the Contracts project is packed for release
-- **THEN** version 2.0.0 contains the .NET 11 assembly and unchanged generation inputs
+- **THEN** version 2.0.0 contains the .NET 11 assembly and XML documentation without raw protobuf files
+- **AND** the 24 generation inputs and their compiled descriptors are unchanged
 
 #### Scenario: Runtime
 

@@ -10,7 +10,8 @@ identities recorded by the native compiler checks.
 ## What Changes
 
 **Breaking package change.** Publish Contracts 2.0.0 for .NET 11 alone.
-Ship the exact generation inputs. Keep project references at 1.0.0. Align
+Preserve the generated client and XML documentation package layout. Keep
+the 24 generation inputs in source control and project references at 1.0.0. Align
 the local EF CLI and required CI, retaining native SQLite and PostgreSQL tests.
 Adopt the protected AgentRules #344 compiler bundle and the published
 NotificationService.Contracts 2.0.0 client. Keep the existing Delivery pin.

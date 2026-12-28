@@ -6,13 +6,15 @@ Distribute the Customer client for the supported framework and preserve the veri
 
 ### Requirement: One SDK target
 
-CustomerService.Contracts 2.0.0 SHALL ship only the net11.0 generated assembly, its net11.0 dependency group and unchanged owner schema inputs.
+CustomerService.Contracts 2.0.0 SHALL ship the generated net11.0 assembly, XML documentation and matching dependency group without raw protobuf files.
 
 #### Scenario: Supported client restore
 
 - **WHEN** a caller restores the published SDK
 - **THEN** compile and runtime use the net11.0 client
-- **AND** the packaged schemas match the project's Protobuf items byte for byte
+- **AND** no raw schemas are present in the package
+- **AND** all 24 active protobuf inputs match the base commit byte for byte
+- **AND** generated descriptors and the public client API match version 1.13.0
 
 ### Requirement: Local project identity
 

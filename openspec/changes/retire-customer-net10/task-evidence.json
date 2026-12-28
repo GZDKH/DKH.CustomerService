@@ -3,7 +3,7 @@
   "delivery_owner": "itprodavets",
   "stage": "draft",
   "task_file": "tasks.md",
-  "next_action": "Review the exact source on both axes, qualify the commit and verify MR and protected delivery.",
+  "next_action": "Recheck the final package layout, client builds and both reviews before exact source qualification and delivery.",
   "tasks": {
     "1.1": {
       "state": "verified",
