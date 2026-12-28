@@ -30,6 +30,9 @@ internal static class CompilerCommonPackageInputAdmission
     internal const string Common150ArchiveHash = "1cfe59c6d5744c58bc0dde5e50f992ff9ac11038eff2fd144a39c9d9cab6b5af";
     internal const string Common150ContentHash = "t4dnVgSbKhwu7hDFAMNIh64+RVYlbEK+Qji7XaJMjKzPk2MSmXhRxRm4y9UzoW9k6ZRlkrdB2fiHiCwJOWgrWQ==";
 
+    internal const string Common151ArchiveHash = "51d241c25aa72ea1f856558d8f2c4c30b38e86d8db04906bd7abe281b53d0c81";
+    internal const string Common151ContentHash = "DGQkrdwBXvhlwqAJrBa3Kkdzmx+xq6FupFylm77tq1+aAtRHzRaHLczB2l+h1V2a4IuMQBzY2qCcrJ21PIeDmw==";
+
     private sealed record PublishedPackage(string Version, string ArchiveHash, string ContentHash, string NuspecHash)
     {
         internal bool HasFrameworkAssets => Version is "1.5.0" or "1.5.1";
@@ -58,8 +61,8 @@ internal static class CompilerCommonPackageInputAdmission
             Common150ContentHash,
             "3d4b220a8f40b32509ed7ad81c0b3e729522226ba87d3e3bd508c0ac0c816998"),
         new("1.5.1",
-            "51d241c25aa72ea1f856558d8f2c4c30b38e86d8db04906bd7abe281b53d0c81",
-            "DGQkrdwBXvhlwqAJrBa3Kkdzmx+xq6FupFylm77tq1+aAtRHzRaHLczB2l+h1V2a4IuMQBzY2qCcrJ21PIeDmw==",
+            Common151ArchiveHash,
+            Common151ContentHash,
             "d9fd60fcc5b38dffc44f9ca91256189c46c32c5b6612f1a298ce8cabc8baa659"),
     ];
 
@@ -86,7 +89,17 @@ internal static class CompilerCommonPackageInputAdmission
         string path, byte[] pdbChecksum) => ReadDocument(target, project, sources, path, pdbChecksum) is not null;
 
     internal static ImmutableArray<CompilerFile> ReadFiles(CompilerOwnerTarget target, string project, ImmutableArray<CompilerFile> sources)
+        => ReadFiles(target, project, sources, out _, out _);
+
+    internal static ImmutableArray<CompilerFile> ReadFiles(CompilerOwnerTarget target, string project,
+        ImmutableArray<CompilerFile> sources, out string? adminCommerceVersion)
+        => ReadFiles(target, project, sources, out adminCommerceVersion, out _);
+
+    internal static ImmutableArray<CompilerFile> ReadFiles(CompilerOwnerTarget target, string project,
+        ImmutableArray<CompilerFile> sources, out string? adminCommerceVersion, out string? profileVersion)
     {
+        adminCommerceVersion = null;
+        profileVersion = null;
         var root = target.RepositoryRoot;
         Require(Path.IsPathFullyQualified(project));
         project = Path.GetFullPath(project);
@@ -105,13 +118,59 @@ internal static class CompilerCommonPackageInputAdmission
         var libraries = assets.RootElement.GetProperty("libraries");
         var newOwner = target.OwnerRepository is "DKH.ApiManagementService" or "DKH.LogisticsService" or "DKH.StorefrontGateway"
             or "DKH.WarehouseService";
-        var finiteProject = newOwner && IsFiniteCommonProject(target, project);
-        if (newOwner)
+        var storefrontServiceOwner = target.OwnerRepository == "DKH.StorefrontService";
+        var storefrontApiProject = storefrontServiceOwner && project == Path.Combine(root, "DKH.StorefrontService.Api", "DKH.StorefrontService.Api.csproj");
+        var storefrontApplicationProject = storefrontServiceOwner && project == Path.Combine(root, "DKH.StorefrontService.Application", "DKH.StorefrontService.Application.csproj");
+        var storefrontDomainProject = storefrontServiceOwner && project == Path.Combine(root, "DKH.StorefrontService.Domain", "DKH.StorefrontService.Domain.csproj");
+        var storefrontInfrastructureProject = storefrontServiceOwner && project == Path.Combine(root, "DKH.StorefrontService.Infrastructure", "DKH.StorefrontService.Infrastructure.csproj");
+        var storefrontLiquidProject = storefrontServiceOwner && project == Path.Combine(root, "DKH.StorefrontService.LiquidRendering", "DKH.StorefrontService.LiquidRendering.csproj");
+        var storefrontContractsProject = storefrontServiceOwner && project == Path.Combine(root, "DKH.StorefrontService.Contracts", "DKH.StorefrontService.Contracts.csproj");
+        var storefrontContractsLinked = storefrontApiProject || storefrontApplicationProject || storefrontInfrastructureProject;
+        if (storefrontDomainProject || storefrontLiquidProject)
+        {
+            var forbiddenContracts = "DKH.StorefrontService.Contracts/";
+            Require(!Xml(Owned(project)).Descendants("PackageReference").Any(node =>
+                    string.Equals(node.Attribute("Include")?.Value, "DKH.StorefrontService.Contracts", StringComparison.OrdinalIgnoreCase))
+                && !libraries.EnumerateObject().Any(entry => entry.Name.StartsWith(forbiddenContracts, StringComparison.OrdinalIgnoreCase))
+                && !assets.RootElement.GetProperty("targets").EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+                    .Any(entry => entry.Name.StartsWith(forbiddenContracts, StringComparison.OrdinalIgnoreCase)));
+
+            if (storefrontLiquidProject)
+            {
+                var forbiddenCommon = "DKH.Platform.Grpc.Common/";
+                Require(!Xml(Owned(project)).Descendants("PackageReference").Any(node =>
+                        string.Equals(node.Attribute("Include")?.Value, "DKH.Platform.Grpc.Common", StringComparison.OrdinalIgnoreCase))
+                    && !assets.RootElement.GetProperty("targets").EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+                        .Any(entry => entry.Name.StartsWith(forbiddenCommon, StringComparison.OrdinalIgnoreCase)));
+            }
+        }
+
+        var paymentServiceOwner = target.OwnerRepository == "DKH.PaymentService";
+        var procurementServiceOwner = target.OwnerRepository == "DKH.ProcurementService";
+        var profileOwner = paymentServiceOwner || procurementServiceOwner;
+        var profileApiProject = profileOwner && project == Path.Combine(root, target.OwnerRepository + ".Api",
+            target.OwnerRepository + ".Api.csproj");
+        var paymentDomainProject = paymentServiceOwner && project == Path.Combine(root, "DKH.PaymentService.Domain", "DKH.PaymentService.Domain.csproj");
+        var procurementDomainProject = procurementServiceOwner && project == Path.Combine(root, "DKH.ProcurementService.Domain", "DKH.ProcurementService.Domain.csproj");
+        var paymentInfrastructureProject = paymentServiceOwner && project == Path.Combine(root, "DKH.PaymentService.Infrastructure", "DKH.PaymentService.Infrastructure.csproj");
+        var procurementInfrastructureProject = procurementServiceOwner && project == Path.Combine(root, "DKH.ProcurementService.Infrastructure", "DKH.ProcurementService.Infrastructure.csproj");
+        var paymentPluginProject = paymentServiceOwner && (
+            project == Path.Combine(root, "DKH.PaymentService.Plugins.Abstractions", "DKH.PaymentService.Plugins.Abstractions.csproj")
+            || project == Path.Combine(root, "DKH.PaymentService.Plugins.Alipay", "DKH.PaymentService.Plugins.Alipay.csproj")
+            || project == Path.Combine(root, "DKH.PaymentService.Plugins.Manual", "DKH.PaymentService.Plugins.Manual.csproj")
+            || project == Path.Combine(root, "DKH.PaymentService.Plugins.UnionPay", "DKH.PaymentService.Plugins.UnionPay.csproj")
+            || project == Path.Combine(root, "DKH.PaymentService.Plugins.WeChatPay", "DKH.PaymentService.Plugins.WeChatPay.csproj"));
+        var finiteProject = (newOwner || storefrontServiceOwner || profileOwner) && IsFiniteCommonProject(target, project);
+        if (newOwner || storefrontServiceOwner || profileOwner)
         {
             CompilerTargetAdmission.VerifyIdentity(target);
         }
 
-        var dualContracts = target.OwnerRepository is ("DKH.ReferenceService" or "DKH.ApiManagementService") && target.TargetFramework == "net11.0"
+        var net11Only = (IsFiniteCommonProject(target, project) || paymentPluginProject || project == Path.Combine(root,
+            "DKH.CommerceNetworkService.ProviderSdk.Hosting", "DKH.CommerceNetworkService.ProviderSdk.Hosting.csproj"))
+            && Net11OnlyContracts(target, Owned);
+        var contractsUseNet11 = net11Only || target.OwnerRepository is "DKH.ReferenceService" or "DKH.ApiManagementService";
+        var dualContracts = !net11Only && target.OwnerRepository is ("DKH.ReferenceService" or "DKH.ApiManagementService") && target.TargetFramework == "net11.0"
             && project == Path.Combine(root, target.OwnerRepository + ".Contracts", target.OwnerRepository + ".Contracts.csproj");
         var props = Path.Combine(root, "Directory.Packages.props");
         var commerceOwner = target.OwnerRepository == "DKH.CommerceNetworkService" && target.TargetFramework == "net11.0";
@@ -119,18 +178,19 @@ internal static class CompilerCommonPackageInputAdmission
             "DKH.CommerceNetworkService.ProviderSdk.Hosting.csproj");
         var catalogOwner = target.OwnerRepository == "DKH.ProductCatalogService" && target.TargetFramework == "net11.0";
         var orderOrCart = target.OwnerRepository is "DKH.OrderService" or "DKH.CartService";
-        const string deliveryContractsVersion = "1.19.0";
         const string resourceContracts = "DKH.Platform.Authorization.ResourceAccess.Contracts";
         var storefront = target.OwnerRepository == "DKH.StorefrontGateway";
+        var admin = target.OwnerRepository == "DKH.AdminGateway";
+        var gateway = storefront || admin;
         var delivery = target.OwnerRepository == "DKH.DeliveryService";
         var customer = target.OwnerRepository == "DKH.CustomerService";
         var common151Owner = target.TargetFramework == "net11.0"
-            && (orderOrCart || newOwner || delivery || customer || target.OwnerRepository == "DKH.ReferenceService")
+            && (orderOrCart || newOwner || admin || delivery || customer || profileOwner || target.OwnerRepository == "DKH.ReferenceService")
             && Xml(Owned(props)).Descendants("PackageVersion").Any(node =>
-                node.Attribute("Include")?.Value == (storefront ? resourceContracts : "DKH.Platform.Grpc.Common")
-                && node.Attribute("Version")?.Value == (storefront ? "0.5.1" : "1.5.1"));
+                node.Attribute("Include")?.Value == (gateway ? resourceContracts : "DKH.Platform.Grpc.Common")
+                && node.Attribute("Version")?.Value == (gateway ? "0.5.1" : "1.5.1"));
         var currentConsumer = target.TargetFramework == "net11.0"
-            && (commerceOwner || catalogOwner || common151Owner || target.OwnerRepository is "DKH.InventoryService" or "DKH.CounterpartyService");
+            && (commerceOwner || catalogOwner || common151Owner || profileOwner || target.OwnerRepository is "DKH.InventoryService" or "DKH.CounterpartyService");
         var currentConsumerPath = currentConsumer && (IsFiniteCommonProject(target, project) || commerceHosting);
         var counterpartyDomain = target.OwnerRepository == "DKH.CounterpartyService"
             && string.Equals(project, Path.Combine(root, "DKH.CounterpartyService.Domain", "DKH.CounterpartyService.Domain.csproj"), StringComparison.Ordinal);
@@ -139,12 +199,55 @@ internal static class CompilerCommonPackageInputAdmission
             && Xml(Owned(props)).Descendants("PackageVersion").Any(node =>
                 string.Equals(node.Attribute("Include")?.Value, "DKH.Platform.Grpc.Common", StringComparison.OrdinalIgnoreCase)
                 && node.Attribute("Version")?.Value is "1.5.0" or "1.5.1");
-        var requiresCommon = finiteProject || dualContracts || requiresCurrentCommon || commerceOwner && currentConsumerPath
+        var requiresCommon = storefrontServiceOwner ? !storefrontLiquidProject
+            : finiteProject || dualContracts || requiresCurrentCommon || commerceOwner && currentConsumerPath
             || target.OwnerRepository is "DKH.AdminGateway" or "DKH.SearchWorker"
             || project == target.ApiProject
                 && target.OwnerRepository is "DKH.CustomerService" or "DKH.ReferenceService" or "DKH.CounterpartyService";
+        var media114 = target.OwnerRepository is ("DKH.StorefrontService" or "DKH.CounterpartyService")
+            && UsesPublication(Xml(Owned(props)), libraries, CompilerTargetAdmission.Media114);
+        if (storefrontLiquidProject && media114)
+        {
+            var references = Xml(Owned(project));
+            RequireLiteralPackageItems(Xml(Owned(props)), references);
+            RequireDeclaration(references, "PackageReference", CompilerTargetAdmission.Media114.Name, null, false);
+            var prefix = CompilerTargetAdmission.Media114.Name + "/";
+            Require(!libraries.EnumerateObject().Concat(assets.RootElement.GetProperty("targets").EnumerateObject()
+                .SelectMany(item => item.Value.EnumerateObject()))
+                .Any(item => item.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
+        }
+
         var commonLibraries = libraries.EnumerateObject()
             .Where(entry => entry.Name.StartsWith("DKH.Platform.Grpc.Common/", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (paymentDomainProject || procurementDomainProject || paymentPluginProject)
+        {
+            var forbiddenContracts = target.OwnerRepository + ".Contracts/";
+            Require(!Xml(Owned(project)).Descendants("PackageReference").Any(node =>
+                    string.Equals(node.Attribute("Include")?.Value, target.OwnerRepository + ".Contracts", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(node.Attribute("Include")?.Value, "DKH.Platform.Grpc.Common", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(node.Attribute("Include")?.Value, "DKH.Platform.Grpc", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(node.Attribute("Include")?.Value, "DKH.Platform.Grpc.Client", StringComparison.OrdinalIgnoreCase))
+                && !libraries.EnumerateObject().Any(entry => entry.Name.StartsWith(forbiddenContracts, StringComparison.OrdinalIgnoreCase)
+                    || entry.Name.StartsWith("DKH.Platform.Grpc.Common/", StringComparison.OrdinalIgnoreCase)
+                    || entry.Name.StartsWith("DKH.Platform.Grpc/", StringComparison.OrdinalIgnoreCase)
+                    || entry.Name.StartsWith("DKH.Platform.Grpc.Client/", StringComparison.OrdinalIgnoreCase))
+                && !assets.RootElement.GetProperty("targets").EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+                    .Any(entry => entry.Name.StartsWith(forbiddenContracts, StringComparison.OrdinalIgnoreCase)
+                        || entry.Name.StartsWith("DKH.Platform.Grpc.Common/", StringComparison.OrdinalIgnoreCase)
+                        || entry.Name.StartsWith("DKH.Platform.Grpc/", StringComparison.OrdinalIgnoreCase)
+                        || entry.Name.StartsWith("DKH.Platform.Grpc.Client/", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (paymentInfrastructureProject || procurementInfrastructureProject)
+        {
+            var contracts = Path.Combine(root, target.OwnerRepository + ".Contracts", target.OwnerRepository + ".Contracts.csproj");
+            var directProjectReferences = Xml(Owned(project)).Descendants("ProjectReference")
+                .Select(node => Path.GetFullPath((node.Attribute("Include")?.Value ?? string.Empty)
+                    .Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar), Path.GetDirectoryName(project)!))
+                .ToArray();
+            Require(directProjectReferences.Contains(contracts, StringComparer.Ordinal) == procurementInfrastructureProject);
+        }
+
         Require(target.OwnerRepository != "DKH.Platform" || commonLibraries.Length == 0);
         if ((commerceOwner || common151Owner) && !currentConsumerPath)
         {
@@ -168,15 +271,47 @@ internal static class CompilerCommonPackageInputAdmission
         var library = libraryEntry.Value;
         var currentConsumerProject = publication.HasFrameworkAssets && currentConsumerPath
             && (!catalogOwner || publication.Version == "1.5.1");
-        if (publication.Version == "1.5.1" || common151Owner)
+        var searchWorker151 = target.OwnerRepository == "DKH.SearchWorker" && publication.Version == "1.5.1";
+        var storefront114 = storefrontServiceOwner && media114;
+        var counterparty613 = target.OwnerRepository == "DKH.CounterpartyService"
+            && (media114 || UsesPublication(Xml(Owned(props)), libraries, CompilerTargetAdmission.Catalog613));
+        if (storefront114)
         {
-            Require(publication.Version == "1.5.1" && currentConsumerProject);
+            Require(finiteProject && !storefrontLiquidProject && publication.Version == "1.5.1");
+            profileVersion = CompilerTargetAdmission.Media114.Version;
+            CompilerTargetAdmission.VerifyIdentity(target, publication.Version, profileVersion);
+        }
+        else if (counterparty613)
+        {
+            Require(currentConsumer && (currentConsumerPath || counterpartyDomain) && publication.Version == "1.5.1");
+            profileVersion = CompilerTargetAdmission.Catalog613.Version;
+            CompilerTargetAdmission.VerifyIdentity(target, publication.Version, profileVersion);
+        }
+        else if (searchWorker151)
+        {
+            Require(target.TargetFramework == "net11.0" && project == target.ApiProject);
+            CompilerTargetAdmission.VerifyIdentity(target, publication.Version);
+        }
+        else if (publication.Version == "1.5.1" || common151Owner)
+        {
+            Require(publication.Version == "1.5.1" && (currentConsumerProject || storefrontServiceOwner
+                && (storefrontApiProject || storefrontApplicationProject || storefrontInfrastructureProject || storefrontContractsProject)));
+        }
+
+        if (storefrontServiceOwner)
+        {
+            Require(publication.Version == (storefrontDomainProject && !storefront114 ? "1.2.3" : "1.5.1"));
         }
 
         Require(!newOwner || finiteProject && (publication.Version == "1.5.0" || common151Owner));
 
         _ = Owned(project);
-        var framework = target.FrameworkForProject(project);
+        if (net11Only && project == Path.Combine(root, target.OwnerRepository + ".Contracts", target.OwnerRepository + ".Contracts.csproj"))
+        {
+            Require(publication.Version == "1.5.1");
+        }
+
+        var framework = net11Only ? "net11.0" : target.FrameworkForProject(project);
         if (publication.Version == "1.5.0")
         {
             Require(finiteProject || currentConsumerProject
@@ -193,6 +328,53 @@ internal static class CompilerCommonPackageInputAdmission
 
         var targets = assets.RootElement.GetProperty("targets");
         var packages = targets.GetProperty(framework);
+
+        if (profileOwner)
+        {
+            var references = Xml(Owned(project));
+            const string grpcPackage = "DKH.Platform.Grpc";
+            const string clientPackage = "DKH.Platform.Grpc.Client";
+            var hasGrpcAsset = libraries.EnumerateObject().Any(entry => entry.Name.StartsWith(grpcPackage + "/", StringComparison.OrdinalIgnoreCase))
+                || targets.EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+                    .Any(entry => entry.Name.StartsWith(grpcPackage + "/", StringComparison.OrdinalIgnoreCase));
+            var hasClientAsset = libraries.EnumerateObject().Any(entry => entry.Name.StartsWith(clientPackage + "/", StringComparison.OrdinalIgnoreCase))
+                || targets.EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+                    .Any(entry => entry.Name.StartsWith(clientPackage + "/", StringComparison.OrdinalIgnoreCase));
+
+            if (commonLibraries.Length != 0)
+            {
+                RequireExactPackageVersion(libraries, targets, "DKH.Platform.Grpc.Common", "1.5.1");
+            }
+
+            if (profileApiProject)
+            {
+                RequireExactPackageVersion(libraries, targets, grpcPackage, "1.6.2");
+                RequireExactPackageVersion(libraries, targets, clientPackage, "1.10.0");
+                RequireDependency(Xml(Owned(props)), references, libraries, packages, grpcPackage, "1.6.2", "1.5.1",
+                    "o6Zu9T3Vo3PJC9NOgspXxaT2xNkXIT3f3BHg7rnSMOjxwAgFZ4csSUj33KroyMd8N/YvTbURAClV3aoAX1EHPA==");
+                RequireDependency(Xml(Owned(props)), references, libraries, packages, clientPackage, "1.10.0", "1.5.0",
+                    "fjZkBcJvPhrNArgNSa+1rda7pG2aUNONCRiee0vF06SLAdZljEQq6hIVgj/BrygtbIhYQdoBK0CrFKdo1aZJag==");
+            }
+            else if (paymentInfrastructureProject || procurementInfrastructureProject)
+            {
+                RequireExactPackageVersion(libraries, targets, clientPackage, "1.10.0");
+                RequireDependency(Xml(Owned(props)), references, libraries, packages, clientPackage, "1.10.0", "1.5.0",
+                    "fjZkBcJvPhrNArgNSa+1rda7pG2aUNONCRiee0vF06SLAdZljEQq6hIVgj/BrygtbIhYQdoBK0CrFKdo1aZJag==");
+                Require(!references.Descendants("PackageReference").Any(node =>
+                    string.Equals(node.Attribute("Include")?.Value, grpcPackage, StringComparison.OrdinalIgnoreCase)));
+                Require(!libraries.EnumerateObject().Any(entry => entry.Name.StartsWith(grpcPackage + "/", StringComparison.OrdinalIgnoreCase))
+                    && !targets.EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+                        .Any(entry => entry.Name.StartsWith(grpcPackage + "/", StringComparison.OrdinalIgnoreCase)));
+            }
+            else
+            {
+                Require(!references.Descendants("PackageReference").Any(node =>
+                        string.Equals(node.Attribute("Include")?.Value, grpcPackage, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(node.Attribute("Include")?.Value, clientPackage, StringComparison.OrdinalIgnoreCase))
+                    && !hasGrpcAsset && !hasClientAsset);
+            }
+        }
+
         if (dualContracts)
         {
             Require((publication.Version == "1.5.0" || common151Owner) && targets.EnumerateObject().Select(item => item.Name)
@@ -203,12 +385,12 @@ internal static class CompilerCommonPackageInputAdmission
             Require(targets.EnumerateObject().Select(item => item.Name).SequenceEqual([framework]));
         }
 
-        if (currentConsumerProject || currentConsumer && counterpartyDomain)
+        if (!counterparty613 && (currentConsumerProject || currentConsumer && counterpartyDomain))
         {
             CompilerTargetAdmission.VerifyIdentity(target);
         }
 
-        var verifyGraph = common151Owner && (newOwner || delivery || customer);
+        var verifyGraph = common151Owner && (newOwner || delivery || customer || admin);
         if (verifyGraph)
         {
             foreach (var entry in targets.EnumerateObject())
@@ -242,7 +424,7 @@ internal static class CompilerCommonPackageInputAdmission
             VerifyCommonGraph();
         }
 
-        if (currentConsumerProject && !storefront && (project == apiProject
+        if (currentConsumerProject && !gateway && !profileOwner && (project == apiProject
                 || target.OwnerRepository == "DKH.InventoryService" && Path.GetFileNameWithoutExtension(project) == "DKH.InventoryService.Application"))
         {
             var (grpcVersion, hash) = publication.Version == "1.5.1"
@@ -252,7 +434,8 @@ internal static class CompilerCommonPackageInputAdmission
                 grpcVersion, publication.Version, hash);
         }
 
-        if (publication.HasFrameworkAssets && (target.OwnerRepository is "DKH.SearchWorker" or "DKH.AdminGateway"
+        if (!searchWorker151 && publication.HasFrameworkAssets
+            && (target.OwnerRepository is "DKH.SearchWorker" or "DKH.AdminGateway"
             || common151Owner && (customer || target.OwnerRepository == "DKH.LogisticsService") && project == apiProject
             || common151Owner && (orderOrCart || delivery) && (project == apiProject
                 || Path.GetFileNameWithoutExtension(project) == target.OwnerRepository + ".Infrastructure")
@@ -263,7 +446,7 @@ internal static class CompilerCommonPackageInputAdmission
             || target.OwnerRepository == "DKH.CounterpartyService"
                 && Path.GetFileNameWithoutExtension(project) is "DKH.CounterpartyService.Api" or "DKH.CounterpartyService.Infrastructure"))
         {
-            if (target.OwnerRepository == "DKH.AdminGateway")
+            if (admin && !common151Owner)
             {
                 RequireDependency(Xml(Owned(props)), Xml(Owned(project)), libraries, packages, "DKH.Platform.Grpc.Client", "1.7.1", "1.2.5",
                     "0LRfEzjxlSXVsjud4L9M+wDxwTbAl/l9W99URbP8UM712KFoD8UZbTxvgEiXZ51WvXIEbJnzcaabhd/ll+kmBQ==");
@@ -275,7 +458,11 @@ internal static class CompilerCommonPackageInputAdmission
             }
         }
 
-        if (target.OwnerRepository == "DKH.SearchWorker" && publication.Version == "1.5.0")
+        if (searchWorker151)
+        {
+            profileVersion = RequireSearchWorker151(Xml(Owned(props)), Xml(Owned(project)), libraries, targets, packages);
+        }
+        else if (target.OwnerRepository == "DKH.SearchWorker" && publication.Version == "1.5.0")
         {
             var versions = Xml(Owned(props));
             var references = Xml(Owned(project));
@@ -317,39 +504,50 @@ internal static class CompilerCommonPackageInputAdmission
         else if (target.OwnerRepository == "DKH.AdminGateway")
         {
             const string contracts = "DKH.CommerceNetworkService.Contracts";
-            const string version = "1.54.0";
-            const string key = contracts + "/" + version;
-            var owningProjects = new[]
+            Require(IsAdminGatewayProject(root, project)
+                && (common151Owner ? publication.Version == "1.5.1" : publication.Version is "1.2.5" or "1.5.0"));
+            var versions = Xml(Owned(props));
+            var references = Xml(Owned(project));
+            var declaration = versions.Descendants("PackageVersion")
+                .Single(node => node.Attribute("Include")?.Value == contracts);
+            Require(references.Descendants("PackageReference").Any(node => node.Attribute("Include")?.Value == contracts));
+            Require(!versions.Descendants("PackageVersion").Concat(references.Descendants("PackageReference")).Any(node =>
+                string.Equals(node.Attribute("Include")?.Value, "DKH.Platform.Grpc.Common", StringComparison.OrdinalIgnoreCase)));
+            var commerce = CompilerTargetAdmission.HostedCommercePackage(publication.Version,
+                declaration.Attribute("Version")?.Value);
+            RequireExactPackageVersion(libraries, targets, contracts, commerce.Version);
+            if (commerce.Version == "1.55.0")
             {
-                "DKH.AdminGateway.Api",
-                "DKH.AdminGateway.Application",
-                "DKH.AdminGateway.Infrastructure",
-            };
-            Require(owningProjects.Any(name => project == Path.Combine(root, name, name + ".csproj"))
-                && publication.Version is "1.2.5" or "1.5.0");
-            var versions = Xml(Owned(props)).Descendants("PackageVersion").ToArray();
-            var references = Xml(Owned(project)).Descendants("PackageReference").ToArray();
-            var declarations = versions.Where(node => node.Attribute("Include")?.Value == contracts).ToArray();
-            var declaredReferences = references.Where(node => node.Attribute("Include")?.Value == contracts).ToArray();
-            Require(declarations.Length == 1 && declarations[0].Attribute("Version")?.Value == version
-                && UnconditionalDeclaration(declarations[0]) && NoNestedVersionMetadata(declarations[0])
-                && !declarations[0].Attributes().Any(attribute => attribute.Name.LocalName.Equals("VersionOverride", StringComparison.OrdinalIgnoreCase)));
-            Require(declaredReferences.Length == 1
-                && UnconditionalDeclaration(declaredReferences[0]) && NoNestedVersionMetadata(declaredReferences[0])
-                && !declaredReferences[0].Attributes().Any(attribute => IsVersionMetadata(attribute.Name.LocalName)));
-            Require(!versions.Concat(references).Any(node => string.Equals(
-                node.Attribute("Include")?.Value, "DKH.Platform.Grpc.Common", StringComparison.OrdinalIgnoreCase)));
-            Require(libraries.GetProperty(key).GetProperty("type").GetString() == "package"
-                && libraries.GetProperty(key).GetProperty("path").GetString() == "dkh.commercenetworkservice.contracts/1.54.0"
-                && libraries.GetProperty(key).GetProperty("sha512").GetString()
-                    == "/LnzQpBuBnIl224IPDhuuQ0MxYEs5ZHAnCZBBEYfjRGVzkxNse2sJjA9lq0sWbIC66a2FqUXEolPFNEMbZeahQ==");
-            var package = assets.RootElement.GetProperty("targets").GetProperty(framework).GetProperty(key);
-            Require(package.GetProperty("type").GetString() == "package"
-                && package.GetProperty("dependencies").GetProperty("DKH.Platform.Grpc.Common").GetString() == "1.2.5");
+                var restored = packages.GetProperty(contracts + "/" + commerce.Version);
+                Require(restored.TryGetProperty("dependencies", out var dependencies)
+                    && dependencies.EnumerateObject().Count() == 2
+                    && dependencies.TryGetProperty("DKH.Platform.Grpc.Common", out _)
+                    && dependencies.TryGetProperty("DKH.ProductCatalogService.Contracts", out var catalog)
+                    && catalog.GetString() == "6.7.0");
+            }
+
+            RequireDependency(versions, references, libraries, packages, contracts, commerce.Version, "1.2.5",
+                commerce.ContentHash);
+            if (common151Owner)
+            {
+                foreach (var link in packages.EnumerateObject().Where(entry =>
+                    entry.Name is "DKH.AdminGateway.Application/1.0.0" or "DKH.AdminGateway.Infrastructure/1.0.0"))
+                {
+                    Require(link.Value.GetProperty("dependencies").TryGetProperty(contracts, out var dependency)
+                        && dependency.GetString() == commerce.Version);
+                }
+            }
+
+            adminCommerceVersion = commerce.Version;
         }
         else
         {
-            if (counterpartyDomain)
+            if (counterparty613 || storefront114)
+            {
+                RequireMedia114(target.OwnerRepository, project, Xml(Owned(props)), Xml(Owned(project)), libraries,
+                    targets, packages);
+            }
+            else if (counterpartyDomain)
             {
                 Require(publication.Version == "1.2.3"
                     && target.ExpectedCompilationName == "DKH.CounterpartyService.Api"
@@ -398,7 +596,9 @@ internal static class CompilerCommonPackageInputAdmission
             }
             else
             {
-                Require(counterpartyDomain
+                Require(storefrontDomainProject && !storefront114
+                    ? declaredVersion == "1.5.1" && publication.Version == "1.2.3"
+                    : counterpartyDomain
                     ? declaredVersion is "1.2.4" or "1.2.5"
                         || declaredVersion == "1.5.0" && (target.TargetFramework == "net10.0" || currentConsumer)
                         || declaredVersion == "1.5.1" && currentConsumer
@@ -431,16 +631,11 @@ internal static class CompilerCommonPackageInputAdmission
                 VerifyCommerceContractLink(apiLibraries, apiPackages, apiDirectory);
             }
 
-            if ((finiteProject || currentConsumerProject) && project != contracts)
+            if ((finiteProject || currentConsumerProject) && project != contracts
+                && (!storefrontServiceOwner || storefrontContractsLinked))
             {
-                var contractsVersion = currentConsumerProject ? target.OwnerRepository switch
-                {
-                    "DKH.CommerceNetworkService" => "1.55.0",
-                    "DKH.CounterpartyService" => "1.40.0",
-                    "DKH.DeliveryService" => deliveryContractsVersion,
-                    "DKH.ProductCatalogService" => "6.1.0",
-                    _ => "1.0.0",
-                } : "1.0.0";
+                var contractsVersion = currentConsumerProject ? ContractsVersion(target.OwnerRepository)
+                    : storefrontServiceOwner ? "2.59.0" : "1.0.0";
                 var qualify = contractsName + "/" + contractsVersion;
                 var directory = Path.GetDirectoryName(project)!;
                 if (commerceOwner && currentConsumerProject)
@@ -449,12 +644,13 @@ internal static class CompilerCommonPackageInputAdmission
                 }
                 else
                 {
-                    var link = libraries.GetProperty(qualify);
-                    var node = packages.GetProperty(qualify);
+                    var hasLink = libraries.TryGetProperty(qualify, out var link);
+                    var hasNode = packages.TryGetProperty(qualify, out var node);
+                    Require(hasLink && hasNode);
                     Require(link.GetProperty("type").GetString() == "project" && node.GetProperty("type").GetString() == "project"
                         && Path.GetFullPath(link.GetProperty("msbuildProject").GetString()!, directory) == contracts
                         && (!currentConsumerProject || Path.GetFullPath(link.GetProperty("path").GetString()!, directory) == contracts)
-                        && node.GetProperty("framework").GetString() == (target.OwnerRepository is "DKH.ApiManagementService" or "DKH.ReferenceService"
+                        && node.GetProperty("framework").GetString() == (contractsUseNet11
                             ? ".NETCoreApp,Version=v11.0" : ".NETCoreApp,Version=v10.0")
                         && node.GetProperty("dependencies").GetProperty("DKH.Platform.Grpc.Common").GetString() == publication.Version);
                 }
@@ -506,7 +702,7 @@ internal static class CompilerCommonPackageInputAdmission
 
             void VerifyCommerceContractLink(JsonElement sourceLibraries, JsonElement sourcePackages, string sourceDirectory)
             {
-                var key = contractsName + "/1.55.0";
+                var key = contractsName + "/" + ContractsVersion(target.OwnerRepository);
                 Require(sourceLibraries.EnumerateObject().Where(item => item.Name.StartsWith(contractsName + "/", StringComparison.OrdinalIgnoreCase))
                         .Select(item => item.Name).SequenceEqual([key])
                     && sourcePackages.EnumerateObject().Where(item => item.Name.StartsWith(contractsName + "/", StringComparison.OrdinalIgnoreCase))
@@ -516,7 +712,7 @@ internal static class CompilerCommonPackageInputAdmission
                 Require(link.GetProperty("type").GetString() == "project" && node.GetProperty("type").GetString() == "project"
                     && Path.GetFullPath(link.GetProperty("msbuildProject").GetString()!, sourceDirectory) == contracts
                     && Path.GetFullPath(link.GetProperty("path").GetString()!, sourceDirectory) == contracts
-                    && node.GetProperty("framework").GetString() == ".NETCoreApp,Version=v10.0"
+                    && node.GetProperty("framework").GetString() == (contractsUseNet11 ? ".NETCoreApp,Version=v11.0" : ".NETCoreApp,Version=v10.0")
                     && node.GetProperty("dependencies").GetProperty("DKH.Platform.Grpc.Common").GetString() == publication.Version);
             }
         }
@@ -528,7 +724,7 @@ internal static class CompilerCommonPackageInputAdmission
         var asset = publication.HasFrameworkAssets ? framework : "net10.0";
         var dll = $"lib/{asset}/DKH.Platform.Grpc.Common.dll";
         RequireCommonAsset(packages, publication.Key, dll);
-        if (currentConsumerProject)
+        if (currentConsumerProject || searchWorker151 || counterparty613 || storefront114)
         {
             var runtime = packages.GetProperty(publication.Key).GetProperty("runtime");
             Require(runtime.EnumerateObject().Select(entry => entry.Name).SequenceEqual([dll]));
@@ -559,11 +755,33 @@ internal static class CompilerCommonPackageInputAdmission
             var infrastructurePath = Path.Combine(root, infrastructureName, infrastructureName + ".csproj");
             var sourceDirectory = Path.GetDirectoryName(project) ?? throw new InvalidOperationException();
 
-            if (project == apiProject || storefront)
+            if (admin)
             {
-                RequireDependency(Xml(Owned(props)), Xml(Owned(storefront ? applicationPath : apiProject)),
+                if (project == apiProject)
+                {
+                    RequireReference(apiProject, infrastructurePath);
+                    RequireLink(infrastructureName, infrastructurePath, resourceContracts, "0.5.1");
+                }
+
+                if (project != applicationPath)
+                {
+                    RequireReference(project, applicationPath);
+                    RequireLink(applicationName, applicationPath, resourceContracts, "0.5.1");
+                }
+            }
+
+            if (project == apiProject || gateway)
+            {
+                var resourceProject = admin && project == infrastructurePath ? infrastructurePath
+                    : gateway ? applicationPath : apiProject;
+                RequireDependency(Xml(Owned(props)), Xml(Owned(resourceProject)),
                     libraries, packages, resourceContracts, "0.5.1", "1.5.1",
                     "oLZj0dmIG/7QUbUH39D8R+auQuq9pH5rSaJcDdwc3PTQ4P0xHuJitZxHYGpoK8MupA/UTzfrjPM7/CvDU3WhiA==");
+            }
+
+            if (admin)
+            {
+                return;
             }
 
             if (storefront)
@@ -595,7 +813,7 @@ internal static class CompilerCommonPackageInputAdmission
             {
                 RequireReference(infrastructurePath, applicationPath);
                 RequireReference(applicationPath, contractsPath);
-                RequireLink(applicationName, applicationPath, contracts, delivery ? deliveryContractsVersion : "1.0.0");
+                RequireLink(applicationName, applicationPath, contracts, delivery ? ContractsVersion(target.OwnerRepository) : "1.0.0");
             }
             else if (project == apiProject || project == applicationPath)
             {
@@ -652,7 +870,7 @@ internal static class CompilerCommonPackageInputAdmission
         Require(roots.Length == 1);
         var packageRoot = roots[0];
         CompilerTargetAdmission.RequireRegularPath(packageRoot, packageRoot);
-        if (counterpartyDomain)
+        if (counterpartyDomain && !counterparty613)
         {
             var mediaRoots = assets.RootElement.GetProperty("packageFolders").EnumerateObject()
                 .Select(folder => Path.GetFullPath("dkh.mediaservice.contracts/1.13.0", folder.Name)).Where(Directory.Exists).ToArray();
@@ -720,6 +938,108 @@ internal static class CompilerCommonPackageInputAdmission
             .OrderBy(item => item.Path, StringComparer.Ordinal)];
     }
 
+    // Local project keys are independent of the version.json override used by dotnet pack.
+    private static string ContractsVersion(string owner) => owner switch
+    {
+        "DKH.CommerceNetworkService" => "1.55.0",
+        "DKH.CounterpartyService" => "1.40.0",
+        "DKH.DeliveryService" => "1.19.0",
+        "DKH.ProductCatalogService" => "6.1.0",
+        "DKH.StorefrontService" => "2.59.0",
+        "DKH.ProcurementService" => "1.9.0",
+        _ => "1.0.0",
+    };
+
+    internal static bool Net11OnlyContracts(CompilerOwnerTarget target, Func<string, byte[]> read)
+    {
+        var owner = target.OwnerRepository;
+        if (target.TargetFramework != "net11.0" || owner is not
+            ("DKH.CommerceNetworkService" or "DKH.CustomerService" or "DKH.ReferenceService" or "DKH.InventoryService"
+            or "DKH.ProductCatalogService" or "DKH.OrderService" or "DKH.CartService" or "DKH.DeliveryService"
+            or "DKH.CounterpartyService" or "DKH.StorefrontService" or "DKH.PaymentService" or "DKH.ProcurementService"
+            or "DKH.ApiManagementService" or "DKH.LogisticsService" or "DKH.WarehouseService"))
+        {
+            return false;
+        }
+
+        var root = target.RepositoryRoot;
+        var props = Path.Combine(root, "project.props");
+        var build = Path.Combine(root, "Directory.Build.props");
+        if (!File.Exists(props) && !File.Exists(build))
+        {
+            return false;
+        }
+
+        var projectProps = Xml(read(props));
+        var buildProps = Xml(read(build));
+        var contracts = owner + ".Contracts";
+        var plugin = owner + ".Plugins.Abstractions";
+        string Project(string name) => Path.Combine(root, name, name + ".csproj");
+        var declarations = new List<XDocument> { projectProps, buildProps, Xml(read(Project(contracts))) };
+        if (owner == "DKH.PaymentService")
+        {
+            declarations.Add(Xml(read(Project(plugin))));
+        }
+
+        var properties = declarations.SelectMany(document => document.Descendants()).ToArray();
+        var frameworks = properties.Where(node => node.Name.LocalName.Equals("TargetFramework", StringComparison.OrdinalIgnoreCase)
+            || node.Name.LocalName.Equals("TargetFrameworks", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var languages = properties.Where(node => node.Name.LocalName.Equals("LangVersion", StringComparison.OrdinalIgnoreCase)).ToArray();
+        // Preserve the existing publication profiles only. Never choose the new one from a DLL or an assets file.
+        if (owner switch
+        {
+            "DKH.ReferenceService" => frameworks.Select(node => node.Value).SequenceEqual(["net11.0", "", "net11.0;net10.0"]),
+            "DKH.ApiManagementService" => frameworks.Select(node => node.Value).SequenceEqual(["net11.0", "net10.0;net11.0"]),
+            _ => frameworks.Select(node => node.Value).SequenceEqual(["net11.0", "net10.0"]),
+        })
+        {
+            return false;
+        }
+
+        Require(frameworks is [var framework] && Literal(framework, projectProps, "TargetFramework", "net11.0", false)
+            && languages is [var language] && Literal(language, buildProps, "LangVersion", "15.0", true));
+        CompilerTargetAdmission.VerifyIdentity(target);
+        var directory = Path.GetDirectoryName(target.ApiProject)!;
+        using var api = JsonDocument.Parse(read(Path.Combine(directory, "obj", "project.assets.json")));
+        var consumers = api.RootElement.GetProperty("targets");
+        Require(consumers.EnumerateObject().Select(item => item.Name).SequenceEqual(["net11.0"]));
+        VerifyRole(contracts, ContractsVersion(owner));
+        if (owner == "DKH.PaymentService")
+        {
+            VerifyRole(plugin, "1.0.0");
+        }
+
+        return true;
+
+        static bool Literal(XElement node, XDocument source, string name, string value, bool allowImportGuard)
+            => node.Name == name && node.Value == value && !node.HasAttributes && !node.HasElements
+                && node.Parent is { } group && group.Name == "PropertyGroup" && group.Parent == source.Root
+                && source.Root?.Name == "Project" && (!group.HasAttributes || allowImportGuard
+                    && group.Attributes().Count() == 1 && group.Attribute("Condition")?.Value == "'$(ImportProjectProps)' == 'true'");
+
+        void VerifyRole(string name, string version)
+        {
+            var key = name + "/" + version;
+            var project = Project(name);
+            JsonElement Unique(JsonElement entries)
+            {
+                Require(entries.EnumerateObject().Where(item => item.Name.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase))
+                    .Select(item => item.Name).SequenceEqual([key]));
+                return entries.GetProperty(key);
+            }
+
+            var link = Unique(api.RootElement.GetProperty("libraries"));
+            var node = Unique(consumers.GetProperty("net11.0"));
+            Require(link.GetProperty("type").GetString() == "project" && node.GetProperty("type").GetString() == "project"
+                && Path.GetFullPath(link.GetProperty("msbuildProject").GetString()!, directory) == project
+                && Path.GetFullPath(link.GetProperty("path").GetString()!, directory) == project
+                && node.GetProperty("framework").GetString() == ".NETCoreApp,Version=v11.0"
+                && (name != contracts || node.GetProperty("dependencies").GetProperty("DKH.Platform.Grpc.Common").GetString() == "1.5.1"));
+            using var role = JsonDocument.Parse(read(Path.Combine(root, name, "obj", "project.assets.json")));
+            Require(role.RootElement.GetProperty("targets").EnumerateObject().Select(item => item.Name).SequenceEqual(["net11.0"]));
+        }
+    }
+
     private static void RequireCommonAsset(JsonElement packages, string key, string dll)
     {
         Require(packages.TryGetProperty(key, out var restored)
@@ -729,6 +1049,12 @@ internal static class CompilerCommonPackageInputAdmission
             && compile.EnumerateObject().Select(entry => entry.Name).SequenceEqual([dll]));
     }
 
+    private static bool IsAdminGatewayProject(string root, string project)
+    {
+        string[] names = ["DKH.AdminGateway.Api", "DKH.AdminGateway.Application", "DKH.AdminGateway.Infrastructure"];
+        return names.Any(name => project == Path.Combine(root, name, name + ".csproj"));
+    }
+
     private static bool IsFiniteCommonProject(CompilerOwnerTarget target, string project)
     {
         if (target.TargetFramework != "net11.0")
@@ -736,11 +1062,192 @@ internal static class CompilerCommonPackageInputAdmission
             return false;
         }
 
+        if (target.OwnerRepository == "DKH.AdminGateway")
+        {
+            return IsAdminGatewayProject(target.RepositoryRoot, project);
+        }
+
         var owner = target.OwnerRepository;
         string[] layers = owner == "DKH.StorefrontGateway" ? ["Api", "Application", "Infrastructure"]
+            : owner == "DKH.StorefrontService" ? ["Api", "Application", "Domain", "Infrastructure", "LiquidRendering", "Contracts"]
             : ["Api", "Application", "Infrastructure", "Contracts"];
         return layers.Any(layer => project == Path.Combine(target.RepositoryRoot, owner + "." + layer,
             owner + "." + layer + ".csproj"));
+    }
+
+    private static bool UsesPublication(XDocument versions, JsonElement libraries, CompilerTargetAdmission.HostedPackage package)
+        => versions.Descendants("PackageVersion").Any(node =>
+            string.Equals(node.Attribute("Include")?.Value, package.Name, StringComparison.OrdinalIgnoreCase)
+            && node.Attribute("Version")?.Value == package.Version)
+            || libraries.EnumerateObject().Any(item =>
+                item.Name.Equals(package.Name + "/" + package.Version, StringComparison.OrdinalIgnoreCase));
+
+    private static void RequireMedia114(string owner, string project, XDocument versions, XDocument references,
+        JsonElement libraries, JsonElement targets, JsonElement packages)
+    {
+        const string common = "DKH.Platform.Grpc.Common";
+        var storefront = owner == "DKH.StorefrontService";
+        var domain = owner + ".Domain";
+        var application = owner + ".Application";
+        var infrastructure = owner + ".Infrastructure";
+        var role = Path.GetFileNameWithoutExtension(project);
+        var media = CompilerTargetAdmission.Media114;
+        var catalog = CompilerTargetAdmission.Catalog613;
+        var expected = CompilerTargetAdmission.Media114Packages(project);
+        RequireLiteralPackageItems(versions, references);
+        RequireExactPackageVersion(libraries, targets, common, "1.5.1");
+        RequireDeclaration(versions, "PackageVersion", common, "1.5.1");
+        RequireDeclaration(versions, "PackageVersion", "Google.Protobuf", "3.37.1");
+        RequireDeclaration(references, "PackageReference", common, null,
+            role == owner + ".Contracts" || !storefront && role == application);
+        if (role == domain || storefront && (role == application || role == infrastructure))
+        {
+            RequireDeclaration(references, "PackageReference", "Google.Protobuf", null);
+        }
+
+        CompilerTargetAdmission.HostedPackage[] pins = storefront ? [media] : [media, catalog];
+        foreach (var pin in pins)
+        {
+            RequireDeclaration(versions, "PackageVersion", pin.Name, pin.Version);
+            var direct = pin == media ? role == domain || storefront && role == application : role == infrastructure;
+            RequireDeclaration(references, "PackageReference", pin.Name, null, direct);
+            var package = expected.SingleOrDefault(item => item.Name == pin.Name);
+            if (package is null)
+            {
+                Require(!libraries.EnumerateObject().Concat(packages.EnumerateObject())
+                    .Any(item => item.Name.StartsWith(pin.Name + "/", StringComparison.OrdinalIgnoreCase)));
+                continue;
+            }
+
+            var dependencies = RequireHostedTarget(libraries, targets, packages, package);
+            Require(dependencies.GetProperty(common).GetString() == (package.Version == "6.4.0" ? "1.2.3" : "1.5.1"));
+            Require(dependencies.EnumerateObject().Count() == (package == media ? 2 : 1));
+            if (package == media)
+            {
+                Require(dependencies.TryGetProperty("Google.Protobuf", out var protobuf) && protobuf.GetString() == "3.37.1");
+                if (role != domain)
+                {
+                    RequireProjectLink(domain, media);
+                }
+
+                if (storefront && (role == infrastructure || role == owner + ".Api"))
+                {
+                    RequireProjectLink(application, media);
+                }
+            }
+            else if (role == "DKH.CounterpartyService.Api")
+            {
+                RequireProjectLink(infrastructure, catalog);
+            }
+        }
+
+        void RequireProjectLink(string name, CompilerTargetAdmission.HostedPackage package)
+        {
+            RequireExactPackageVersion(libraries, targets, name, "1.0.0");
+            var key = name + "/1.0.0";
+            var link = libraries.GetProperty(key);
+            var node = packages.GetProperty(key);
+            var directory = Path.GetDirectoryName(project)!;
+            var path = Path.Combine(Path.GetDirectoryName(directory)!, name, name + ".csproj");
+            Require(link.GetProperty("type").GetString() == "project" && node.GetProperty("type").GetString() == "project"
+                && Path.GetFullPath(link.GetProperty("msbuildProject").GetString()!, directory) == path
+                && Path.GetFullPath(link.GetProperty("path").GetString()!, directory) == path
+                && node.GetProperty("framework").GetString() == ".NETCoreApp,Version=v11.0"
+                && node.GetProperty("dependencies").TryGetProperty(package.Name, out var edge)
+                && edge.GetString() == package.Version);
+        }
+    }
+
+    private static void RequireLiteralPackageItems(XDocument versions, XDocument references)
+    {
+        // Update, Remove, lists and expressions can affect declarations other than an exact string match.
+        Check(versions, "PackageVersion");
+        Check(references, "PackageReference");
+
+        static void Check(XDocument source, string kind)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in source.Descendants().Where(node =>
+                node.Name.LocalName.Equals("PackageVersion", StringComparison.OrdinalIgnoreCase)
+                || node.Name.LocalName.Equals("PackageReference", StringComparison.OrdinalIgnoreCase)))
+            {
+                Require(item.Name == kind && item.Parent?.Name == "ItemGroup" && item.Parent.Parent == source.Root
+                    && item.Attribute("Include")?.Value is { Length: > 0 } name && names.Add(name)
+                    && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
+                    && item.Attributes().All(attribute => attribute.Name.LocalName is "Include" or "Version"));
+            }
+        }
+    }
+
+    private static void RequireDeclaration(XDocument source, string kind, string name, string? version, bool required = true)
+    {
+        var declarations = source.Descendants(kind).Where(node =>
+            string.Equals(node.Attribute("Include")?.Value, name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        Require(declarations.Length == (required ? 1 : 0));
+        if (required)
+        {
+            var node = declarations[0];
+            Require(node.Attribute("Include")?.Value == name && node.Attribute("Version")?.Value == version
+                && node.Attributes().Count() == (version is null ? 1 : 2) && !node.HasElements && UnconditionalDeclaration(node));
+        }
+    }
+
+    private static JsonElement RequireHostedTarget(JsonElement libraries, JsonElement targets, JsonElement packages,
+        CompilerTargetAdmission.HostedPackage package)
+    {
+        RequireExactPackageVersion(libraries, targets, package.Name, package.Version);
+        var key = package.Name + "/" + package.Version;
+        var library = libraries.GetProperty(key);
+        var input = packages.GetProperty(key);
+        var dll = $"lib/{package.Framework}/{package.Name}.dll";
+        var folder = key.ToLowerInvariant();
+        Require(library.GetProperty("type").GetString() == "package"
+            && library.GetProperty("sha512").GetString() == package.ContentHash
+            && library.GetProperty("path").GetString() == folder && input.GetProperty("type").GetString() == "package"
+            && input.TryGetProperty("compile", out var compile)
+            && compile.EnumerateObject().Select(entry => entry.Name).SequenceEqual([dll])
+            && input.TryGetProperty("runtime", out var runtime)
+            && runtime.EnumerateObject().Select(entry => entry.Name).SequenceEqual([dll]));
+        Require(input.TryGetProperty("dependencies", out var dependencies)
+            && dependencies.TryGetProperty("DKH.Platform.Grpc.Common", out _));
+        return dependencies;
+    }
+
+    private static string RequireSearchWorker151(XDocument versions, XDocument references, JsonElement libraries,
+        JsonElement targets, JsonElement packages)
+    {
+        const string common = "DKH.Platform.Grpc.Common";
+        RequireExactPackageVersion(libraries, targets, common, "1.5.1");
+        Require(!versions.Descendants("PackageVersion").Concat(references.Descendants("PackageReference")).Any(node =>
+            string.Equals(node.Attribute("Include")?.Value, common, StringComparison.OrdinalIgnoreCase)));
+        var catalog = CompilerTargetAdmission.Catalog613;
+        var catalogVersion = libraries.TryGetProperty(catalog.Name + "/" + catalog.Version, out _) ? catalog.Version : "6.12.0";
+        if (catalogVersion == catalog.Version)
+        {
+            RequireLiteralPackageItems(versions, references);
+        }
+
+        foreach (var (package, minimum) in CompilerTargetAdmission.SearchWorkerDependencies(catalogVersion))
+        {
+            var dependencies = RequireHostedTarget(libraries, targets, packages, package);
+            if (package.Name == "DKH.Platform.Grpc.Client")
+            {
+                Require(dependencies.EnumerateObject().Count() == 5
+                    && dependencies.TryGetProperty("DKH.Platform", out var platform) && platform.GetString() == "1.9.0"
+                    && dependencies.TryGetProperty("DKH.Platform.Logging", out var logging) && logging.GetString() == "1.5.0"
+                    && dependencies.TryGetProperty("Grpc.Net.Client", out var client) && client.GetString() == "2.85.0"
+                    && dependencies.TryGetProperty("Grpc.Net.ClientFactory", out var factory) && factory.GetString() == "2.85.0");
+            }
+            else
+            {
+                Require(dependencies.EnumerateObject().Count() == 1);
+            }
+
+            RequireDependency(versions, references, libraries, packages, package.Name, package.Version, minimum,
+                package.ContentHash);
+        }
+
+        return catalogVersion;
     }
 
     private static void RequireDependency(XDocument versions, XDocument references, JsonElement libraries, JsonElement packages,
@@ -756,11 +1263,22 @@ internal static class CompilerCommonPackageInputAdmission
             && !reference.Attributes().Any(attribute => IsVersionMetadata(attribute.Name.LocalName)));
         var key = name + "/" + version;
         var folder = key.ToLowerInvariant();
+        Require(libraries.TryGetProperty(key, out _) && packages.TryGetProperty(key, out _));
         var library = libraries.GetProperty(key);
         var package = packages.GetProperty(key);
         Require(library.GetProperty("type").GetString() == "package" && library.GetProperty("path").GetString() == folder
             && library.GetProperty("sha512").GetString() == hash && package.GetProperty("type").GetString() == "package"
             && package.GetProperty("dependencies").GetProperty("DKH.Platform.Grpc.Common").GetString() == commonVersion);
+    }
+
+    private static void RequireExactPackageVersion(JsonElement libraries, JsonElement targets, string name, string version)
+    {
+        var key = name + "/" + version;
+        Require(libraries.EnumerateObject().Where(entry => entry.Name.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase))
+            .Select(entry => entry.Name).SequenceEqual([key]));
+        Require(targets.EnumerateObject().SelectMany(entry => entry.Value.EnumerateObject())
+            .Where(entry => entry.Name.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase))
+            .Select(entry => entry.Name).SequenceEqual([key]));
     }
 
     private static bool IsVersionMetadata(string name)

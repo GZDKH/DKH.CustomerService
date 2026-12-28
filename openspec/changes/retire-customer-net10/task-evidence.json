@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "delivery_owner": "itprodavets",
+  "stage": "draft",
+  "task_file": "tasks.md",
+  "next_action": "Recheck the final package layout, client builds and both reviews before exact source qualification and delivery.",
+  "tasks": {
+    "1.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/retire-customer-net10/verification.md"
+        }
+      ]
+    },
+    "1.2": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/retire-customer-net10/verification.md"
+        }
+      ]
+    },
+    "2.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/retire-customer-net10/verification.md"
+        }
+      ]
+    },
+    "2.2": {
+      "state": "pending",
+      "reason": "Independent reviews must cover the final source."
+    },
+    "2.3": {
+      "state": "pending",
+      "reason": "Exact source qualification, MR CI, protected publication, registry verification and deployment remain open."
+    }
+  }
+}

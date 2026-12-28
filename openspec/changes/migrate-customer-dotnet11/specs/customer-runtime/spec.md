@@ -7,12 +7,13 @@ The customer service SHALL run on .NET 11 while preserving current client contra
 #### Scenario: Build
 
 - **WHEN** a contributor or CI builds the solution
-- **THEN** SDK 11.0.101 uses net11.0, C# 15 and recommended analyzers 11 for server and test projects and net10.0, C# 14 and recommended analyzers 10 for Contracts
+- **THEN** SDK 11.0.101 uses net11.0, C# 15 and recommended analyzers 11 for service, tests and Contracts
 
-#### Scenario: Existing client
+#### Scenario: Released client
 
-- **WHEN** the Contracts project is packed locally
-- **THEN** version 1.13.0 retains its .NET 10 asset and unchanged protobuf definitions
+- **WHEN** the Contracts project is packed for release
+- **THEN** version 2.0.0 contains the .NET 11 assembly and XML documentation without raw protobuf files
+- **AND** the 24 generation inputs and their compiled descriptors are unchanged
 
 #### Scenario: Runtime
 
