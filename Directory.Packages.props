@@ -55,7 +55,7 @@
     <PackageVersion Include="DKH.Platform.EntityFrameworkCore" Version="1.6.0" />
     <PackageVersion Include="DKH.Platform.EntityFrameworkCore.PostgreSQL" Version="1.6.0" />
     <PackageVersion Include="DKH.Platform.EntityFrameworkCore.Repositories" Version="1.7.0" />
-    <PackageVersion Include="DKH.Platform.DataExchange" Version="1.6.2" />
+    <PackageVersion Include="DKH.Platform.DataExchange" Version="1.6.3" />
     <PackageVersion Include="DKH.Platform.MultiTenancy" Version="1.4.0" />
     <PackageVersion Include="DKH.Platform.Messaging" Version="1.12.0" />
     <PackageVersion Include="DKH.Platform.Messaging.MediatR" Version="1.5.0" />
