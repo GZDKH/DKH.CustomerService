@@ -70,8 +70,8 @@ has SHA256 `136e3d647d557d10e436a1a3ee1e68ef15febc9cad2426c31a2cc1a09627dc12`.
 Its 95 public types and 16 protobuf descriptors matched version 1.7.0.
 Only Notification changed in the seven resolved dependency graphs. The API
 selected its net11.0 compile and runtime assets, local Customer 1.0.0 and
-Common 1.5.1. DeliveryService.Contracts 1.22.0 still supplies its previous
-assembly. Rolling that client forward awaits its owner.
+Common 1.5.1. DeliveryService.Contracts 1.22.0 supplied the assembly at the time
+of the original Customer release.
 
 Use physical paths for the private NuGet cache. A trial through the macOS
 `/tmp` symbolic link correctly failed regular path validation. Resolve the
@@ -85,3 +85,33 @@ Production roles matched the accepted manifest for all 88 operations with
 no dispatch or analysis failures and zero findings. The formatter and EF
 pending model check passed. Both required Infrastructure templates resolve
 from 25f556b71ce1b80bf16c4740e932e94afbdbc653.
+
+## Delivery client update for CustomerService #72
+
+[CustomerService #71](https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/71#note_175607)
+delivered protected main 0af6c587 in pipeline 66298. Compare that baseline
+with a Release build using a separate NuGet cache. Remove the candidate from
+that cache before restore and use a fresh HTTP cache.
+
+[Delivery pipeline 66354](https://gitlab.xnata.com/gzdkh/services/DKH.DeliveryService/-/pipelines/66354)
+published [package 32248](https://gitlab.xnata.com/gzdkh/services/DKH.DeliveryService/-/packages/32248),
+file 63046, from 81a805bbe7fd7d33eae69e51194cd6f799c7666c. The restored
+archive matched SHA256 `c3ae6f870c1785cb49d92e408d5b460feae67ced036c4319c21b6e800b5c11c0`.
+The single DLL and dependency group target net11.0. All 34 packaged schemas
+matched both 1.22.0 and the owner commit byte for byte. The owner imports
+resolve inside the package.
+
+Compare the net11.0 targets in all seven project.assets.json files. Only
+the API and integration tests changed their resolved package set. Both
+selected Delivery 2.0.0 for compile and runtime, replacing 1.22.0. Their
+deps.json entries point to lib/net11.0. Both output assemblies matched the
+package DLL SHA256 `d6a9a696c2bddf7fd64c2f577d0f9e01245a24155656d67cbe8768af4cecde6c`.
+Common stayed at 1.5.1. The two Platform IntegrationTesting packages at
+1.0.2 still select lib/net10.0 in integration tests only. Their owner
+release remains separate under Infrastructure #221.
+
+Load each Delivery assembly against its corresponding API output and
+compare the 313 exported types, public member signatures and hashes of 34
+serialized file descriptors. The reports matched. Loading all 39 DKH
+assemblies from the updated API output enumerated 3714 types and resolved
+83 file descriptors, including 558 types and 34 descriptors from Delivery.

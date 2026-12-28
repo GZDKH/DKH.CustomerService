@@ -20,7 +20,12 @@ EF Core 10.0.16 and Npgsql provider 10.0.4 until a verified pair replaces them.
 
 Use the published NotificationService.Contracts 2.0.0 assembly in the
 Infrastructure project. Require the same generated API and descriptors as
-1.7.0. Keep DeliveryService.Contracts 1.22.0 until its owner ships a replacement.
+1.7.0. Use DeliveryService.Contracts 2.0.0 from the protected owner release
+in the API and integration tests. Compare the selected compile and runtime
+assets, public client signatures, schemas and serialized file descriptors
+against 1.22.0. Preserve the existing recipient contact authorization call
+and its actor and storefront checks. This consumer update requires no new
+Customer package version.
 
 ## Risks and rollout
 

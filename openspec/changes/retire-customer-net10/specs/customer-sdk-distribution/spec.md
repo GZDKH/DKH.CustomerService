@@ -35,4 +35,14 @@ The service SHALL use the immutable AgentRules #344 v2 compiler binding in integ
 - **WHEN** the service and native integration suite run on .NET 11
 - **THEN** the compiler verifies the published Commerce 2eb669b1 bundle and Common 1.5.1
 - **AND** the API selects the net11.0 Notification client for compile and runtime
-- **AND** DeliveryService.Contracts stays at 1.22.0
+
+### Requirement: Delivery contact authority client
+
+The API SHALL use the published DeliveryService.Contracts 2.0.0 client for RevalidateRecipientContactScopeAsync without changing the protocol.
+
+#### Scenario: Load the published Delivery client
+
+- **WHEN** the API and integration tests restore and build
+- **THEN** compile and runtime select the net11.0 Delivery assembly from version 2.0.0
+- **AND** its public client signatures, 34 schemas and serialized file descriptors match version 1.22.0
+- **AND** the service loads the client types and protobuf descriptors with Common 1.5.1
