@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "delivery_owner": "itprodavets",
+  "stage": "draft",
+  "task_file": "tasks.md",
+  "next_action": "Wait for protected publisher acceptance, then rerun the complete suite and verify both native evidence files.",
+  "tasks": {
+    "1.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/retire-customer-net10/verification.md"
+        }
+      ]
+    },
+    "1.2": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/retire-customer-net10/verification.md"
+        }
+      ]
+    },
+    "2.1": {
+      "state": "pending",
+      "reason": "The prior binding cannot admit Customer Contracts on .NET 11. Await AgentRules #344 and qualify the exact source."
+    },
+    "2.2": {
+      "state": "pending",
+      "reason": "Independent reviews must cover the final source."
+    },
+    "2.3": {
+      "state": "pending",
+      "reason": "MR CI, protected publication, registry verification and deployment remain open."
+    }
+  }
+}

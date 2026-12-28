@@ -3,29 +3,19 @@ include:
     ref: '1a3a817cee7d89089319a36ed7c9fde636863d50'
     file: '/ci/openspec-evidence.gitlab-ci.yml'
   - project: 'gzdkh/infra/DKH.Infrastructure'
-    file: '/ci-cd/gitlab/openspec-validation.gitlab-ci.yml'
-  - project: 'gzdkh/infra/DKH.Infrastructure'
-    ref: 'e46bbd3f3146f6dec8b7e94361af3b3e25510be3'
-    file: '/ci-cd/gitlab/dotnet-service.gitlab-ci.yml'
-
-.dotnet-build:
-  variables:
-    DKH_DOTNET_EF_VERSION: "10.0.16"
-  image: mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
-
-.customer-dotnet11-prerequisites:
-  image: registry.xnata.com/gzdkh/infra/dkh.infrastructure@sha256:3969bec50e6c8422fd13f85c2b1cbfab3b55a4d126ee69283ffea80b0e48fa02
-  variables:
-    DKH_CI_SQLITE_PREINSTALLED: "1"
+    ref: '25f556b71ce1b80bf16c4740e932e94afbdbc653'
+    file:
+      - '/ci-cd/gitlab/openspec-validation.gitlab-ci.yml'
+      - '/ci-cd/gitlab/dotnet-service.gitlab-ci.yml'
 
 variables:
   COMPOSE_SERVICE_NAME: "customer-service"
 
 build-test:
-  extends: [.dotnet-build-test, .customer-dotnet11-prerequisites]
+  extends: [.dotnet-build-test, .dotnet11-preinstalled]
 
 integration-test:
-  extends: [.dotnet-integration-test, .customer-dotnet11-prerequisites]
+  extends: [.dotnet-integration-test, .dotnet11-preinstalled]
   tags: [dkh, dkh-dotnet-build]
   rules:
     - !reference [.dotnet-native-admission, rules]

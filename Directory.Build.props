@@ -29,8 +29,7 @@
 
   <!-- Common settings for Contracts projects inside this service -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Contracts'))">
-    <LangVersion>14.0</LangVersion>
-    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <!-- A7.1 checks use the local project identity. CI packs the version from version.json. -->
     <PackageVersion>1.0.0</PackageVersion>
     <Deterministic>true</Deterministic>
     <IncludeSymbols>true</IncludeSymbols>

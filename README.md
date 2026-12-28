@@ -2,10 +2,23 @@
 
 Customer profile, addresses, and wishlist management microservice for Telegram Mini App storefronts. Handles profiles, delivery addresses, wishlists, preferences, contact verification, and GDPR compliance.
 
-- **Framework**: .NET 11 / C# 15 (Contracts remains on .NET 10 / C# 14)
+- **Framework**: .NET 11 / C# 15
 - **Architecture**: Clean Architecture + CQRS (MediatR)
 - **Transport**: gRPC (6 services, ~30 methods)
 - **Database**: PostgreSQL (EF Core 10)
+
+## Generated client
+
+DKH.CustomerService.Contracts 2.0.0 requires .NET 11. Upgrade callers before
+changing their package version. The wire API remains unchanged. The package
+includes all 24 protobuf inputs used to generate the client.
+
+The repository builds the local Contracts project as 1.0.0 for compiler
+verification. Release packaging passes the version from
+`DKH.CustomerService.Contracts/version.json` as both `Version` and
+`PackageVersion` to the Contracts pack command only. Run the complete
+integration suite before delivery. It must produce both `compiler-evidence.json`
+and `production-roles.json` in the integration project's `obj/a71-customer57`.
 
 ## Documentation
 
@@ -15,7 +28,7 @@ Customer profile, addresses, and wishlist management microservice for Telegram M
 
 ## Quick Start
 
-Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. Keep `DKH_DOTNET_EF_VERSION` in the CI job template `.dotnet-build` aligned with `dotnet-ef` in `.config/dotnet-tools.json` when updating EF Core. The API container runs ASP.NET Core 11.0.1.
+Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. The Infrastructure template and `.config/dotnet-tools.json` both select EF CLI 11.0.0. Keep the existing EF Core and PostgreSQL provider versions together until their upgrade is qualified. The API container runs ASP.NET Core 11.0.1.
 
 ```bash
 # Restore and build
