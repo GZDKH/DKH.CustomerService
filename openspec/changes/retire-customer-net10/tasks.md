@@ -10,6 +10,6 @@ tracks Infrastructure #221 delivery. Execution record `denis-me5x`.
 
 ## 2. Delivery
 
-- [ ] 2.1 Qualify the complete source with real migrations and both native evidence artifacts.
+- [x] 2.1 Run the complete suite with real migrations and verify both native evidence artifacts.
 - [ ] 2.2 Verify both independent reviews on the exact final source.
-- [ ] 2.3 Verify required MR CI, protected main, registry, consumers and live deployment.
+- [ ] 2.3 Verify exact source qualification, required MR CI, protected main, registry, consumers and live deployment.

@@ -918,13 +918,25 @@ internal sealed record CompilerOwnerTarget(string OwnerRepository, string OwnerS
     {
         project = Path.GetFullPath(project);
         var contracts = OwnerRepository + ".Contracts";
-        if (TargetFramework != "net11.0" || project != Path.Combine(RepositoryRoot, contracts, contracts + ".csproj"))
+        var plugin = OwnerRepository == "DKH.PaymentService"
+            && project == Path.Combine(RepositoryRoot, "DKH.PaymentService.Plugins.Abstractions", "DKH.PaymentService.Plugins.Abstractions.csproj");
+        if (TargetFramework != "net11.0" || !plugin && project != Path.Combine(RepositoryRoot, contracts, contracts + ".csproj"))
         {
             return TargetFramework;
         }
 
-        // ReferenceService and ApiManagementService multi-target their contracts. The other migrated
-        // services keep them on .NET 10. Never fall back to a stale output.
+        if (CompilerCommonPackageInputAdmission.Net11OnlyContracts(this,
+            path => CompilerCommonPackageInputAdmission.Read(path, RepositoryRoot, 16 * 1024 * 1024)))
+        {
+            return TargetFramework;
+        }
+
+        // The historical profiles must still match the consuming restore, never a stale build output.
+        if (plugin)
+        {
+            return "net10.0";
+        }
+
         var directory = Path.GetDirectoryName(ApiProject)!;
         var path = Path.Combine(directory, "obj", "project.assets.json");
         using var assets = JsonDocument.Parse(CompilerCommonPackageInputAdmission.Read(path, RepositoryRoot, 16 * 1024 * 1024));
@@ -1182,7 +1194,8 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         }
 
         var project = target.ApiProject;
-        var common = CompilerCommonPackageInputAdmission.ReadFiles(target, project, SourceFiles)
+        var common = CompilerCommonPackageInputAdmission.ReadFiles(target, project, SourceFiles,
+            out var commerceVersion, out var profileVersion)
             .SingleOrDefault(file => Path.GetFileName(file.Path) == "DKH.Platform.Grpc.Common.dll");
         if (common is not null)
         {
@@ -1194,11 +1207,11 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             }
         }
 
-        if (target.OwnerRepository == "DKH.AdminGateway")
+        if (target.OwnerRepository is "DKH.AdminGateway" or "DKH.SearchWorker" || profileVersion is not null)
         {
-            var common150 = common is not null && common.Path.EndsWith(
-                Path.Combine("dkh.platform.grpc.common", "1.5.0", "lib", "net10.0", "DKH.Platform.Grpc.Common.dll"), StringComparison.Ordinal);
-            foreach (var package in HostedPackages(common150))
+            var commonVersion = common is null ? null : Directory.GetParent(common.Path)?.Parent?.Parent?.Name;
+            foreach (var package in OwnerPackages(target.OwnerRepository, project, commonVersion, commerceVersion,
+                    profileVersion))
             {
                 var expected = ExternalBuildInputs.Single(input => Path.GetFileName(input.Path) == package.Name + ".dll"
                     && input.Sha256 == package.AssemblyHash);
@@ -1206,7 +1219,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
                 if (matching.Length != 1 || matching[0].File != expected || matching[0].Kind != MetadataImageKind.Assembly
                     || matching[0].EmbedInteropTypes || matching[0].Aliases.Length != 0 && !matching[0].Aliases.SequenceEqual(GlobalAliases))
                 {
-                    throw new InvalidOperationException("Actual AdminGateway Csc reference differs from the admitted package: " + package.Name);
+                    throw new InvalidOperationException("Csc reference differs from the admitted package: " + package.Name);
                 }
             }
         }
@@ -1289,9 +1302,10 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         }
     }
 
-    internal static void VerifyIdentity(CompilerOwnerTarget target)
+    internal static void VerifyIdentity(CompilerOwnerTarget target, string? commonVersion = null,
+        string? profileVersion = null)
     {
-        var pinnedSdk = PinnedOwnerSdk(target);
+        var pinnedSdk = PinnedOwnerSdk(target, commonVersion, profileVersion);
         if (pinnedSdk is not null && target.TargetFramework != "net11.0")
         {
             throw new InvalidOperationException("Owner framework is outside the finite accepted target contract.");
@@ -1301,7 +1315,8 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             && (target.TargetFramework != "net11.0" || target.OwnerRepository is not
                 ("DKH.CommerceNetworkService" or "DKH.SearchWorker" or "DKH.CustomerService" or "DKH.ReferenceService" or "DKH.InventoryService"
                 or "DKH.ProductCatalogService" or "DKH.OrderService" or "DKH.CartService" or "DKH.DeliveryService"
-                or "DKH.CounterpartyService" or "DKH.AdminGateway")))
+                or "DKH.CounterpartyService" or "DKH.AdminGateway" or "DKH.StorefrontService"
+                or "DKH.PaymentService" or "DKH.ProcurementService")))
         {
             throw new InvalidOperationException("Owner framework is outside the finite accepted target contract.");
         }
@@ -1319,10 +1334,13 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             "DKH.DeliveryService" when target.ExpectedCompilationName is
                 "DKH.DeliveryService.Infrastructure" or "DKH.DeliveryService.Application" or "DKH.DeliveryService.Api" => target.ExpectedCompilationName,
             "DKH.AdminGateway" => "DKH.AdminGateway.Api",
+            "DKH.StorefrontService" => "DKH.StorefrontService.Api",
             "DKH.ApiManagementService" => "DKH.ApiManagementService.Api",
             "DKH.LogisticsService" => "DKH.LogisticsService.Api",
             "DKH.WarehouseService" => "DKH.WarehouseService.Api",
             "DKH.StorefrontGateway" => "DKH.StorefrontGateway.Api",
+            "DKH.PaymentService" => "DKH.PaymentService.Api",
+            "DKH.ProcurementService" => "DKH.ProcurementService.Api",
             "DKH.Platform" => "DKH.Platform.Storage",
             "DKH.SearchWorker" => "DKH.SearchWorker",
             _ => throw new InvalidOperationException("Owner is not part of the finite accepted target contract."),
@@ -1347,8 +1365,14 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         if (pinnedSdk is not null)
         {
             var global = Path.Combine(target.RepositoryRoot, "global.json");
-            using var configuration = JsonDocument.Parse(CompilerCommonPackageInputAdmission.Read(global, target.RepositoryRoot, 16 * 1024));
+            var bytes = CompilerCommonPackageInputAdmission.Read(global, target.RepositoryRoot, 16 * 1024);
+            var skipBom = target.OwnerRepository is "DKH.PaymentService" or "DKH.ProcurementService"
+                && bytes.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF });
+            using var configuration = JsonDocument.Parse(bytes.AsMemory(skipBom ? 3 : 0));
             if (!configuration.RootElement.TryGetProperty("sdk", out var sdk) || sdk.ValueKind != JsonValueKind.Object
+                || (target.OwnerRepository is "DKH.SearchWorker" or "DKH.CounterpartyService"
+                    || target.OwnerRepository == "DKH.StorefrontService" && profileVersion == "1.14.0")
+                    && (configuration.RootElement.EnumerateObject().Count() != 1 || sdk.EnumerateObject().Count() != 3)
                 || !sdk.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.String
                 || version.GetString() != pinnedSdk
                 || !sdk.TryGetProperty("rollForward", out var rollForward) || rollForward.ValueKind != JsonValueKind.String
@@ -1360,20 +1384,26 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         }
     }
 
-    internal static void VerifyPinnedOwnerSdk(CompilerOwnerTarget target, string resolvedSdkVersion)
+    internal static void VerifyPinnedOwnerSdk(CompilerOwnerTarget target, string resolvedSdkVersion,
+        string? commonVersion = null, string? profileVersion = null)
     {
-        if (PinnedOwnerSdk(target) is { } expected && resolvedSdkVersion != expected)
+        if (PinnedOwnerSdk(target, commonVersion, profileVersion) is { } expected && resolvedSdkVersion != expected)
         {
             throw new InvalidOperationException("Resolved SDK is outside the finite owner contract.");
         }
     }
 
-    private static string? PinnedOwnerSdk(CompilerOwnerTarget target) => target.OwnerRepository switch
-    {
-        "DKH.ApiManagementService" or "DKH.StorefrontGateway" or "DKH.LogisticsService" or "DKH.WarehouseService" => "11.0.101",
-        "DKH.DeliveryService" when target.ExpectedCompilationName == "DKH.DeliveryService.Api" => "11.0.101",
-        _ => null,
-    };
+    private static string? PinnedOwnerSdk(CompilerOwnerTarget target, string? commonVersion, string? profileVersion)
+        => target.OwnerRepository switch
+        {
+            "DKH.SearchWorker" when commonVersion == "1.5.1" => "11.0.101",
+            "DKH.CounterpartyService" when profileVersion == "6.13.0" => "11.0.101",
+            "DKH.ApiManagementService" or "DKH.StorefrontGateway" or "DKH.StorefrontService"
+                or "DKH.LogisticsService" or "DKH.WarehouseService" or "DKH.PaymentService"
+                or "DKH.ProcurementService" => "11.0.101",
+            "DKH.DeliveryService" when target.ExpectedCompilationName == "DKH.DeliveryService.Api" => "11.0.101",
+            _ => null,
+        };
 
     internal static void RequireRegularPath(string path, string root)
     {
@@ -1636,16 +1666,23 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
         foreach (var project in projects)
         {
-            foreach (var input in CompilerCommonPackageInputAdmission.ReadFiles(target, project, sourceFiles))
+            var commonInputs = CompilerCommonPackageInputAdmission.ReadFiles(target, project, sourceFiles,
+                out var commerceVersion, out var profileVersion);
+            foreach (var input in commonInputs)
             {
                 AdmitExactPackageInput(input);
             }
 
             using var assets = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(project)!, "obj", "project.assets.json")));
-            if (target.OwnerRepository == "DKH.AdminGateway")
+            if (target.OwnerRepository is "DKH.AdminGateway" or "DKH.SearchWorker" || profileVersion is not null)
             {
-                var current = assets.RootElement.GetProperty("libraries").TryGetProperty("DKH.Platform.Grpc.Common/1.5.0", out _);
-                foreach (var input in HostedPackages(current).SelectMany(package => ReadHostedPackageInputs(assets.RootElement, target.TargetFramework, package)))
+                const string prefix = "DKH.Platform.Grpc.Common/";
+                var commonVersion = assets.RootElement.GetProperty("libraries").EnumerateObject()
+                    .Single(library => library.Name.StartsWith(prefix, StringComparison.Ordinal)).Name[prefix.Length..];
+                VerifyPinnedOwnerSdk(target, Path.GetFileName(sdk), commonVersion, profileVersion);
+                foreach (var input in OwnerPackages(target.OwnerRepository, project, commonVersion, commerceVersion,
+                    profileVersion)
+                    .SelectMany(package => ReadHostedPackageInputs(assets.RootElement, target.TargetFramework, package)))
                 {
                     AdmitExactPackageInput(input);
                 }
@@ -1710,23 +1747,114 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
 
     private static readonly string[] StorefrontGatewayDocumentationLayers = ["Application", "Infrastructure"];
 
-    private sealed record HostedPackage(string Name, string Version, string ContentHash, string ArchiveHash, string AssemblyHash);
+    internal sealed record HostedPackage(string Name, string Version, string ContentHash, string ArchiveHash, string AssemblyHash, string Framework = "net10.0");
 
-    private static HostedPackage[] HostedPackages(bool common150)
-        => [
-            common150 ? new("DKH.Platform.Storage", "2.3.0",
+    internal static readonly ImmutableArray<(HostedPackage Package, string MinimumCommon)> SearchWorker151Dependencies =
+    [
+        (new("DKH.ProductCatalogService.Contracts", "6.12.0",
+            "w8vFvgqhWKCpMY5k7cZESfqsks8lj5LrZ5lBouPCpkBp5woZTPWYmIhszKFnPLXxld4DLEcQzyQXXX/VV3Gq4Q==",
+            "116c216c4b6ab3f34e8424f706bde199436fc3f1cc96435b806b3806d77d6596",
+            "439f402d8dbcfe063ba4a2eeb15cabfaa532874ab2c63b3cbb9f722a628917ff"), "1.5.1"),
+        (new("DKH.CounterpartyService.Contracts", "1.44.1",
+            "wkkR1/kKKQzDEbu6OlNJkWQwU63s3VeugmWN+3SQ2U7ozakPSFAB0tCXTY1mpv/ZzdibdC8uh4aELMvdmAQuQQ==",
+            "9d98f6a01ba2e9f1ee754063cff353d361d58f5bac9ed77e6e613f83aff8b330",
+            "d39c9d2ef8c7f59c537afecdec7d7522e6796e5c3b7456c9701df2f02c410fcb"), "1.2.4"),
+        (new("DKH.Platform.Grpc.Client", "1.10.0",
+            "fjZkBcJvPhrNArgNSa+1rda7pG2aUNONCRiee0vF06SLAdZljEQq6hIVgj/BrygtbIhYQdoBK0CrFKdo1aZJag==",
+            "a7d499048212024069cccbcfc07feb8bb6213511095d31ea1adc4885a1b1f476",
+            "ec057f9e5e87c771c04bcea8a3c97c399537ab9d5ca89e6e8a180b0761f3fbc4", "net11.0"), "1.5.0"),
+    ];
+
+    internal static readonly HostedPackage Catalog613 = new("DKH.ProductCatalogService.Contracts", "6.13.0",
+        "XZsSAOcFSmnBEDpLbnebh7MOuJfSI6WbATn4Uc1HqN9Ra4KbW1FQxEda4lKHqzZdS4c3pEkp16H7EXRdYVSqWg==",
+        "e386fbea4781571fb6e33617219148f181d0fa25c66e948254ce6fe40c311e5a",
+        "63564c20f836f4bf86c734f0df05c514b1484e321b0ced1ad5f348c6e1b18ef6");
+
+    private static readonly HostedPackage Catalog64 = new("DKH.ProductCatalogService.Contracts", "6.4.0",
+        "YGbktk5On0mF3C5qbw/6kp3VaF1x0ZgPHI2xwndRueO80nWiISaCH0kkAvIVF/jeB3+M0Gbxrnr8TfzqrRNwzA==",
+        "e228afeb8dc00654c448e16d946eb3b326cdd00cb5f6c498198b7856d4f75cdc",
+        "d280e607f4413ee7c92fa7723dd0b0da027c79a599c2d90a17726fea3470d195");
+
+    internal static readonly HostedPackage Media114 = new("DKH.MediaService.Contracts", "1.14.0",
+        "Z46KPVyorJMQndh1/AjtZ8D/WZl6uE+7WZVITNyoMJu6P7MH40UF5+4dTHCir4fVQFPJ4oCB1jkfxDoTXUmYdw==",
+        "640c1f0b69e83f6b0de4cb1fd9e58557df4390af73a7932f1aa963994b81a97f",
+        "d2bec0968b876a484363712a787ab584ef21900afbf450333ff3fc6ff5032392");
+
+    internal static HostedPackage[] Media114Packages(string project)
+        => Path.GetFileNameWithoutExtension(project) switch
+        {
+            "DKH.CounterpartyService.Api" or "DKH.CounterpartyService.Infrastructure" => [Media114, Catalog613],
+            "DKH.CounterpartyService.Domain" or "DKH.StorefrontService.Domain" or "DKH.StorefrontService.Application"
+                or "DKH.StorefrontService.Infrastructure" or "DKH.StorefrontService.Api" => [Media114],
+            // Application has no direct Catalog reference and still resolves the older transitive minimum.
+            "DKH.CounterpartyService.Application" => [Media114, Catalog64],
+            "DKH.CounterpartyService.Contracts" or "DKH.StorefrontService.Contracts" => [],
+            _ => throw new InvalidOperationException("Unknown Media consumer project."),
+        };
+
+    internal static ImmutableArray<(HostedPackage Package, string MinimumCommon)> SearchWorkerDependencies(string? profileVersion)
+        => profileVersion switch
+        {
+            "6.12.0" => SearchWorker151Dependencies,
+            "6.13.0" => SearchWorker151Dependencies.SetItem(0, (Catalog613, "1.5.1")),
+            _ => throw new InvalidOperationException("Unknown SearchWorker Catalog publication."),
+        };
+
+    private static HostedPackage[] OwnerPackages(string owner, string project, string? commonVersion,
+        string? commerceVersion, string? profileVersion)
+        => owner switch
+        {
+            "DKH.AdminGateway" => HostedPackages(commonVersion, commerceVersion),
+            "DKH.StorefrontService" when profileVersion == "1.14.0" && commonVersion == "1.5.1" =>
+                Media114Packages(project),
+            "DKH.CounterpartyService" when profileVersion == "6.13.0" && commonVersion == "1.5.1" =>
+                Media114Packages(project),
+            "DKH.SearchWorker" when commonVersion == "1.5.1" =>
+                [.. SearchWorkerDependencies(profileVersion).Select(item => item.Package)],
+            "DKH.SearchWorker" when commonVersion is null or "1.2.3" or "1.2.4" or "1.2.5" or "1.5.0" => [],
+            _ => throw new InvalidOperationException("Unknown owner package profile."),
+        };
+
+    internal static HostedPackage HostedCommercePackage(string? commonVersion, string? commerceVersion)
+        => (commonVersion, commerceVersion) switch
+        {
+            ("1.2.5" or "1.5.0" or "1.5.1", "1.54.0") => new("DKH.CommerceNetworkService.Contracts", "1.54.0",
+                "/LnzQpBuBnIl224IPDhuuQ0MxYEs5ZHAnCZBBEYfjRGVzkxNse2sJjA9lq0sWbIC66a2FqUXEolPFNEMbZeahQ==",
+                "dca1939edd6bcae35c5435cbc6a2ece6075ca2fca8dba349db766273ad28b10a",
+                "0ec7d2bc047e1d81f925aaf990ea1518aa86704fc9e6f384ba6a742def9f1c04"),
+            ("1.5.1", "1.55.0") => new("DKH.CommerceNetworkService.Contracts", "1.55.0",
+                "z1/ShE1FMaakFVGa71KjwLWQiV3IBClBak1+ml43sdZZPUebkrChmaLSlLov9mmd5ZwQINHHk7TJfknJNjEIeQ==",
+                "07f72ca280f4e8bb7a8d94a630481cdb42297fa4b5f84399afbb9fdf2c91121a",
+                "816b4c2d00b0780027dab2cd65ca23b238ca90633b5ff1dc7a3c4bd9c930761c"),
+            _ => throw new InvalidOperationException("Unapproved AdminGateway Commerce and Common package combination."),
+        };
+
+    internal static HostedPackage[] HostedPackages(string? commonVersion, string? commerceVersion)
+    {
+        if (commonVersion is not ("1.2.5" or "1.5.0" or "1.5.1"))
+        {
+            throw new InvalidOperationException("Unknown AdminGateway Common package version.");
+        }
+
+        var common150 = commonVersion == "1.5.0";
+        var common151 = commonVersion == "1.5.1";
+        return [
+            common150 || common151 ? new("DKH.Platform.Storage", "2.3.0",
                 "BTAWDX3qDQcN7zV9iPxpxaX8/oGvo6iG/IeJ+svVfti52SXX9EjnBZK42fs5H3wDPSpRnIzQdmNdoXmg8khMvA==",
                 "c3fdb84296b43c54d62821171b30a2a4294e5b7947c0ae7e50197942a8bbc953",
-                "93421f176c76b3a85e1ef6e2066118197e750ad3680e98d9cc28df73bc468ff3")
+                common151 ? "1725185a04948b2ed7c6af5f81590ba10411b6258c755faf1a0e6c8110d61bf0"
+                    : "93421f176c76b3a85e1ef6e2066118197e750ad3680e98d9cc28df73bc468ff3",
+                common151 ? "net11.0" : "net10.0")
             : new("DKH.Platform.Storage", "2.0.3",
                 "Pl4+wVVWXXOfC9HTO7pE6QZgTc+htJ7ttRKUlRCm7wk9aIOVQrLbBIx/R8JztB6z/kBA0BpWhz90PFKnqQb8qQ==",
                 "11e8b03311a5b95def2a3b1624233c918831b175d85bda86f76db164472eabbf",
                 "d0762270f21579ffe6f6368dfa296c52539171d07a5c06a24e79cd5a67e6091f"),
-            new("DKH.CommerceNetworkService.Contracts", "1.54.0",
-                "/LnzQpBuBnIl224IPDhuuQ0MxYEs5ZHAnCZBBEYfjRGVzkxNse2sJjA9lq0sWbIC66a2FqUXEolPFNEMbZeahQ==",
-                "dca1939edd6bcae35c5435cbc6a2ece6075ca2fca8dba349db766273ad28b10a",
-                "0ec7d2bc047e1d81f925aaf990ea1518aa86704fc9e6f384ba6a742def9f1c04"),
-            common150 ? new("DKH.Platform.Grpc.Common", "1.5.0",
+            HostedCommercePackage(commonVersion, commerceVersion),
+            common151 ? new("DKH.Platform.Grpc.Common", "1.5.1",
+                CompilerCommonPackageInputAdmission.Common151ContentHash,
+                CompilerCommonPackageInputAdmission.Common151ArchiveHash,
+                "e107c7eeaa5b503ae4038b441897f6cb792143cd99e0c40e09c8556aaab6967c", "net11.0")
+            : common150 ? new("DKH.Platform.Grpc.Common", "1.5.0",
                 CompilerCommonPackageInputAdmission.Common150ContentHash,
                 CompilerCommonPackageInputAdmission.Common150ArchiveHash,
                 "304f062be2f18de654d7a8e5d3012810bcc5da1ecd38ef8bc9d950df09ecc5c6")
@@ -1735,13 +1863,14 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
                 CompilerCommonPackageInputAdmission.Common125ArchiveHash,
                 "7ecae7958d1f7681d80f0b65ca9302d66b53545947fd1f37309a12146736534e"),
         ];
+    }
 
     private static CompilerFile[] ReadHostedPackageInputs(JsonElement assets, string framework, HostedPackage package)
     {
         var lowerName = package.Name.ToLowerInvariant();
         var key = package.Name + "/" + package.Version;
         var folder = lowerName + "/" + package.Version;
-        var dll = "lib/net10.0/" + package.Name + ".dll";
+        var dll = "lib/" + package.Framework + "/" + package.Name + ".dll";
         var archive = lowerName + "." + package.Version + ".nupkg";
 
         if (!assets.GetProperty("libraries").TryGetProperty(key, out var library)
@@ -1749,14 +1878,14 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
             || library.GetProperty("sha512").GetString() != package.ContentHash
             || !assets.GetProperty("targets").GetProperty(framework).GetProperty(key).GetProperty("compile").TryGetProperty(dll, out _))
         {
-            throw new InvalidOperationException("AdminGateway must restore the approved publication: " + key);
+            throw new InvalidOperationException("Owner must restore the approved publication: " + key);
         }
 
         var directories = assets.GetProperty("packageFolders").EnumerateObject()
             .Select(entry => Path.GetFullPath(folder, entry.Name)).Where(Directory.Exists).ToArray();
         if (directories.Length != 1)
         {
-            throw new InvalidOperationException("AdminGateway hosted package has a missing or ambiguous physical root: " + key);
+            throw new InvalidOperationException("Owner package has a missing or ambiguous physical root: " + key);
         }
 
         var packageRoot = directories[0];
@@ -1768,7 +1897,7 @@ internal sealed record CompilerTargetAdmission(CompilerOwnerTarget Target, strin
         var assembly = CompilerFile.Read(assemblyPath);
         if (publication.Sha256 != package.ArchiveHash || assembly.Sha256 != package.AssemblyHash)
         {
-            throw new InvalidOperationException("AdminGateway archive or assembly bytes differ from the approved publication: " + key);
+            throw new InvalidOperationException("Archive or assembly bytes differ from the approved publication: " + key);
         }
 
         return [publication, assembly];

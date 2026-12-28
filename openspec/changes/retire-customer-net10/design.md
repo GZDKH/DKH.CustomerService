@@ -16,9 +16,16 @@ Infrastructure 25f556b7 supplies SDK 11.0.101 and the same preinstalled
 SQLite native image. Use its EF CLI 11.0.0 locally too. Retain the existing
 EF Core 10.0.16 and Npgsql provider 10.0.4 until a verified pair replaces them.
 
+Use the published NotificationService.Contracts 2.0.0 assembly in the
+Infrastructure project. Require the same generated API and descriptors as
+1.7.0. Keep DeliveryService.Contracts 1.22.0 until its owner ships a replacement.
+
 ## Risks and rollout
 
-Check every direct consumer in isolated archives. Preserve the existing
-compiler fixtures, mandatory native tags and protected main checks. No
+Check every direct consumer in isolated archives. Use the protected test-only engine from
+[AgentRules #344](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/issues/344#note_175426)
+without modifying its files. Verify the pinned manifest and all three
+members against Commerce 2eb669b1. Keep the existing native tags and
+protected main checks. No
 release if either compiler artifact is missing. Keep the prior image and
 package available for rollback. Do not overwrite an existing publication.

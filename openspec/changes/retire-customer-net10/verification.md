@@ -58,3 +58,35 @@ the Customer project reference. The API assets correctly report project
 1.0.0 for .NET 11 and Common 1.5.1. See
 [the failure record](https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/71#note_175004)
 and [AgentRules #344](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/issues/344).
+
+## Protected compiler binding and Notification
+
+[AgentRules !1873](https://gitlab.xnata.com/gzdkh/agents/DKH.AgentRules/-/issues/344#note_175426)
+landed at 637cef235da4ce78a90f574d7f7c8aa1558c04aa. Protected main 66273
+passed and the owner completed cleanup. Compare the manifest SHA256
+`f3a11bd67209ec4ecbc91d18a7f41a228e80b5a4e821685334bd233f50883c2d`
+at the publisher and the recipient with the AgentRules bundle verifier.
+All three engine members matched CommerceNetworkService protected commit
+2eb669b15878e7513aeeb37fe015c3602b32711c byte for byte. The production
+boundary kernel was already identical.
+
+The incoming NotificationService.Contracts 2.0.0 archive from package 32179
+has SHA256 `136e3d647d557d10e436a1a3ee1e68ef15febc9cad2426c31a2cc1a09627dc12`.
+Its 95 public types and 16 protobuf descriptors matched version 1.7.0.
+Only Notification changed in the seven resolved dependency graphs. The API
+selected its net11.0 compile and runtime assets, local Customer 1.0.0 and
+Common 1.5.1. DeliveryService.Contracts 1.22.0 still supplies its previous
+assembly. Rolling that client forward awaits its owner.
+
+Use physical paths for the private NuGet cache. A trial through the macOS
+`/tmp` symbolic link correctly failed regular path validation. Resolve the
+cache path before restore and rebuild the solution without incremental reuse.
+
+The clean Release build with SDK 11.0.101 passed without warnings or errors.
+The full run passed 160 application and 507 integration tests with zero
+skips. Both required JSON artifacts were produced under the integration
+project's obj/a71-customer57. Compiler evidence recorded 501 files.
+Production roles matched the accepted manifest for all 88 operations with
+no dispatch or analysis failures and zero findings. The formatter and EF
+pending model check passed. Both required Infrastructure templates resolve
+from 25f556b71ce1b80bf16c4740e932e94afbdbc653.
