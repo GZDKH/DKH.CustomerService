@@ -3,7 +3,7 @@
   "delivery_owner": "itprodavets",
   "stage": "draft",
   "task_file": "tasks.md",
-  "next_action": "Recheck the final package layout, client builds and both reviews before exact source qualification and delivery.",
+  "next_action": "Review the exact Delivery client update, qualify it and check mandatory MR, protected main and deployment results.",
   "tasks": {
     "1.1": {
       "state": "verified",
@@ -33,12 +33,39 @@
       ]
     },
     "2.2": {
-      "state": "pending",
-      "reason": "Independent reviews must cover the final source."
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "review",
+          "url": "https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/71#note_175607"
+        }
+      ]
     },
     "2.3": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "runtime",
+          "url": "https://gitlab.xnata.com/gzdkh/services/DKH.CustomerService/-/issues/71#note_175607"
+        }
+      ]
+    },
+    "3.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "test",
+          "path": "openspec/changes/retire-customer-net10/verification.md"
+        }
+      ]
+    },
+    "3.2": {
       "state": "pending",
-      "reason": "Exact source qualification, MR CI, protected publication, registry verification and deployment remain open."
+      "reason": "Independent reviews, source qualification and MR CI must cover the final commit."
+    },
+    "3.3": {
+      "state": "pending",
+      "reason": "Protected main and live checks require the approved merge."
     }
   }
 }
