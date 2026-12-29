@@ -6,6 +6,9 @@ include:
     ref: '25f556b71ce1b80bf16c4740e932e94afbdbc653'
     file:
       - '/ci-cd/gitlab/openspec-validation.gitlab-ci.yml'
+  - project: 'gzdkh/infra/DKH.Infrastructure'
+    ref: 'abacf1f7a8d01c7c4408607cf565bfe9bb75784a'
+    file:
       - '/ci-cd/gitlab/dotnet-service.gitlab-ci.yml'
 
 .dotnet-build:

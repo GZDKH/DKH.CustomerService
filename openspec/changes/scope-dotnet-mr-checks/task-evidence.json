@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "delivery_owner": "DKH.CustomerService #73",
+  "stage": "implementation",
+  "next_action": "Verify actual native tests on the MR and the merged main pipeline.",
+  "tasks": {
+    "1.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "review",
+          "path": "docs/security-reviews/ci-73.json"
+        },
+        {
+          "kind": "test",
+          "path": "tests/DKH.CustomerService.IntegrationTests/Architecture/CustomerTransportBoundaryTests.cs"
+        },
+        {
+          "kind": "test",
+          "path": "tests/DKH.CustomerService.Application.Tests/ExperienceEntryTests.cs"
+        }
+      ]
+    }
+  }
+}
