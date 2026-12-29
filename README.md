@@ -31,7 +31,7 @@ and `production-roles.json` in the integration project's `obj/a71-customer57`.
 
 ## Quick Start
 
-Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. The Infrastructure template and `.config/dotnet-tools.json` both select EF CLI 11.0.0. Keep the existing EF Core and PostgreSQL provider versions together until their upgrade is qualified. The API container runs ASP.NET Core 11.0.1.
+Use SDK 11.0.101, an authenticated GZDKH NuGet source and Docker for PostgreSQL tests. The Infrastructure template and `.config/dotnet-tools.json` both select EF CLI 11.0.1. Keep the existing EF Core and PostgreSQL provider versions together until their upgrade is qualified. The API container runs ASP.NET Core 11.0.1.
 
 ```bash
 # Restore and build
@@ -54,3 +54,8 @@ dotnet ef database update \
 # Run the service
 dotnet run --project DKH.CustomerService.Api
 ```
+
+## Merge request checks
+
+The shared [.NET profile](https://gitlab.xnata.com/gzdkh/infra/DKH.Infrastructure/-/blob/abacf1f7a8d01c7c4408607cf565bfe9bb75784a/docs/en/infrastructure/dotnet-test-impact.md) checks changed C# files on narrow MRs.
+Architecture tests inspect compiler evidence from other projects. The test output alone cannot provide that evidence. The native job always runs the full suite for compiler receipts. Unit selection still applies in build-test. Shared build inputs retain full coverage.

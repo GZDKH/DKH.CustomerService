@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "method": "focused-review",
+  "result": "passed",
+  "capability_unavailable": true,
+  "base_sha": "f6e5d5a1346346c77bd208048049f047fa1331f9",
+  "reviewed_blobs": {
+    ".gitlab-ci.yml": "e8108ab51f2e91b5331bd07899776301e4d14b8c"
+  },
+  "checks": [
+    {
+      "result": "passed",
+      "evidence": "CI Lint accepted the DKH.CustomerService configuration with the pin abacf1f7a8d01c7c4408607cf565bfe9bb75784a. Both jobs retain the shared selector. Architecture tests inspect compiler evidence from other projects. The test output alone cannot provide that evidence. The native job always runs the full suite for compiler receipts. Unit selection still applies in build-test. No credentials or delivery rules changed."
+    },
+    {
+      "result": "passed",
+      "evidence": "Git replay on f6e5d5a1346346c77bd208048049f047fa1331f9 selected one unit class for the build job while the integration job still runs its full suite for tests/DKH.CustomerService.Application.Tests/ExperienceEntryTests.cs. Local Release execution passed 43 native tests with no skipped outcomes."
+    },
+    {
+      "result": "passed",
+      "evidence": "Format replay for an isolated tests/DKH.CustomerService.Application.Tests/ExperienceEntryTests.cs edit returned only that path."
+    },
+    {
+      "result": "passed",
+      "evidence": "The shared test results at https://gitlab.xnata.com/gzdkh/infra/DKH.Infrastructure/-/jobs/275820 cover the template checks linked in tasks.md. Local replay and CI Lint cover service-specific inputs."
+    }
+  ]
+}
