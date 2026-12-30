@@ -1,10 +1,11 @@
+using System.Buffers;
 using System.Text;
-using DKH.CustomerService.Api.Grpc.Helpers;
 using DKH.CustomerService.Contracts.Customer.Api.DataExchange.v1;
 using DKH.Platform.DataExchange;
 using DKH.Platform.DataExchange.Export;
 using DKH.Platform.DataExchange.Import;
 using DKH.Platform.DataExchange.Options;
+using DKH.Platform.Exceptions;
 using DKH.Platform.Http.Client;
 using Google.Protobuf;
 using Grpc.Core;
@@ -105,7 +106,7 @@ public class DataExchangeService(
 
             if (string.IsNullOrWhiteSpace(profile) || format is null)
             {
-                throw GrpcValidationHelper.CreateValidationException(
+                throw PlatformValidationException.ForProperty(
                     "profile",
                     "profile and format are required in the first chunk.");
             }
@@ -153,13 +154,20 @@ public class DataExchangeService(
 
             const int bufferSize = 128 * 1024;
             await using var readStream = File.OpenRead(tempFile);
-            var buffer = new byte[bufferSize];
-            int read;
-            while ((read = await readStream.ReadAsync(buffer.AsMemory(0, bufferSize), context.CancellationToken)
-                       .ConfigureAwait(false)) > 0)
+            var buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
+            try
             {
-                await responseStream.WriteAsync(new ExportChunk { Content = ByteString.CopyFrom(buffer, 0, read) })
-                    .ConfigureAwait(false);
+                int read;
+                while ((read = await readStream.ReadAsync(buffer.AsMemory(0, bufferSize), context.CancellationToken)
+                           .ConfigureAwait(false)) > 0)
+                {
+                    await responseStream.WriteAsync(new ExportChunk { Content = ByteString.CopyFrom(buffer, 0, read) })
+                        .ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
             }
         }
         finally
@@ -261,7 +269,7 @@ public class DataExchangeService(
             return format;
         }
 
-        throw GrpcValidationHelper.CreateValidationException("format", $"Unsupported format '{formatRaw}'");
+        throw PlatformValidationException.ForProperty("format", $"Unsupported format '{formatRaw}'");
     }
 
     public override async Task<ValidateImportResponse> ValidateImport(
@@ -270,7 +278,7 @@ public class DataExchangeService(
     {
         var (profile, format) = ResolveProfile(request.Profile, request.Format);
         var importProfile = await importProfileStore.GetAsync(profile, context.CancellationToken).ConfigureAwait(false)
-                            ?? throw GrpcValidationHelper.CreateValidationException("profile", $"Profile '{profile}' not found");
+                            ?? throw PlatformValidationException.ForProperty("profile", $"Profile '{profile}' not found");
 
         var errors = new List<ValidationError>();
         var warnings = new List<ValidationWarning>();
@@ -282,25 +290,52 @@ public class DataExchangeService(
         var options = new PlatformDataExchangeOptions();
         await using var reader = await dataReaderFactory.CreateAsync(stream, readerRequest, options);
 
-        var requiredColumns = importProfile.Columns
-            .Where(c => c.Required)
-            .Select(c => c.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string[] requiredColumns =
+        [
+            .. importProfile.Columns
+                .Where(c => c.Required)
+                .Select(c => c.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase),
+        ];
+
+        (string Name, int Index)[]? requiredIndices = null;
+        IReadOnlyList<string>? cachedHeaders = null;
 
         await foreach (var row in reader.ReadAsync(context.CancellationToken).ConfigureAwait(false))
         {
             totalRecords++;
-            var rowErrors = new List<ValidationError>();
+            var hasRowError = false;
+
+            if (requiredIndices is null || !HeadersEqual(cachedHeaders, row.Headers))
+            {
+                cachedHeaders = row.Headers;
+                var headerLookup = new Dictionary<string, int>(row.Headers.Count, StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < row.Headers.Count; i++)
+                {
+                    var header = row.Headers[i];
+                    if (header is not null)
+                    {
+                        headerLookup.TryAdd(header, i);
+                    }
+                }
+
+                requiredIndices = new (string Name, int Index)[requiredColumns.Length];
+                for (var i = 0; i < requiredColumns.Length; i++)
+                {
+                    var required = requiredColumns[i];
+                    requiredIndices[i] = (required, headerLookup.TryGetValue(required, out var idx) ? idx : -1);
+                }
+            }
 
             // Check required columns
-            foreach (var required in requiredColumns)
+            foreach (var (required, index) in requiredIndices)
             {
-                var value = row.Values.ElementAtOrDefault(
-                    row.Headers.ToList().FindIndex(h => string.Equals(h, required, StringComparison.OrdinalIgnoreCase)));
+                var value = index >= 0 && index < row.Values.Count ? row.Values[index] : null;
 
                 if (string.IsNullOrWhiteSpace(value))
                 {
-                    rowErrors.Add(new ValidationError
+                    hasRowError = true;
+                    errors.Add(new ValidationError
                     {
                         Line = row.RowNumber,
                         Field = required,
@@ -310,12 +345,10 @@ public class DataExchangeService(
                 }
             }
 
-            if (rowErrors.Count == 0)
+            if (!hasRowError)
             {
                 validRecords++;
             }
-
-            errors.AddRange(rowErrors);
         }
 
         return new ValidateImportResponse
@@ -334,7 +367,7 @@ public class DataExchangeService(
     {
         var (profile, format) = ResolveProfile(request.Profile, request.Format);
         var importProfile = await importProfileStore.GetAsync(profile, context.CancellationToken).ConfigureAwait(false)
-                            ?? throw GrpcValidationHelper.CreateValidationException("profile", $"Profile '{profile}' not found");
+                            ?? throw PlatformValidationException.ForProperty("profile", $"Profile '{profile}' not found");
 
         var columns = importProfile.Columns.Select(c => c.Name).ToList();
         var contentType = GetContentType(format);
@@ -370,6 +403,29 @@ public class DataExchangeService(
             ContentType = contentType,
             Filename = filename,
         };
+    }
+
+    private static bool HeadersEqual(IReadOnlyList<string>? left, IReadOnlyList<string> right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left is null || left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i], right[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string GenerateJsonTemplate(List<string> columns, bool includeExample)
