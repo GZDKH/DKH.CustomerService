@@ -12,32 +12,40 @@ public class GetCollectionQueryHandler(IAppDbContext dbContext)
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var query = dbContext.ProductCollectionItems
-            .Include(p => p.Experience!)
-                .ThenInclude(e => e.Observations)
-            .Include(p => p.Experience!)
-                .ThenInclude(e => e.Tags)
+        var baseQuery = dbContext.ProductCollectionItems
+            .AsNoTracking()
             .Where(p => p.CustomerId == request.CustomerId);
 
         if (request.StatusFilter.HasValue)
         {
             var domainStatus = ProductCollectionMapper.ToDomain(request.StatusFilter.Value);
-            query = query.Where(p => p.Status == domainStatus);
+            baseQuery = baseQuery.Where(p => p.Status == domainStatus);
         }
 
-        query = query.OrderByDescending(p => p.AddedAt);
-
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
 
         var result = new ProductCollectionListModel
         {
             Pagination = PaginationHelper.CreateMetadata(totalCount, page, pageSize),
         };
+
+        if (totalCount == 0)
+        {
+            return result;
+        }
+
+        var items = await baseQuery
+            .Include(p => p.Experience!)
+                .ThenInclude(e => e.Observations)
+            .Include(p => p.Experience!)
+                .ThenInclude(e => e.Tags)
+            .AsSplitQuery()
+            .OrderByDescending(p => p.AddedAt)
+            .ThenBy(p => p.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
         result.Items.AddRange(items.Select(i => i.ToProto()));
 
         return result;

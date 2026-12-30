@@ -49,23 +49,34 @@ public sealed class ListAdminCustomerAccountsQueryHandler(IAppDbContext dbContex
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var accounts = await query
-            .OrderByDescending(account => account.CreationTime)
-            .ThenBy(account => account.Id)
-            .Skip(skip)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-        var models = await CustomerAccountAdminSupport.BuildAccountModelsAsync(
-            dbContext,
-            accounts,
-            cancellationToken);
-
         var response = new ListCustomerAccountsResponse
         {
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,
         };
+
+        if (totalCount == 0)
+        {
+            return response;
+        }
+
+        var accounts = await query
+            .OrderByDescending(account => account.CreationTime)
+            .ThenBy(account => account.Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        if (accounts.Count == 0)
+        {
+            return response;
+        }
+
+        var models = await CustomerAccountAdminSupport.BuildAccountModelsAsync(
+            dbContext,
+            accounts,
+            cancellationToken);
+
         response.Items.AddRange(models);
         return response;
     }
@@ -122,12 +133,29 @@ public sealed class ListAdminStorefrontMembershipsQueryHandler(IAppDbContext dbC
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
+        var response = new ListAccountStorefrontMembershipsResponse
+        {
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+        };
+
+        if (totalCount == 0)
+        {
+            return response;
+        }
+
         var memberships = await query
             .OrderByDescending(membership => membership.LastActivityAt)
             .ThenBy(membership => membership.Id)
             .Skip(skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+        if (memberships.Count == 0)
+        {
+            return response;
+        }
+
         var identities = await dbContext.LinkedCustomerIdentities
             .AsNoTracking()
             .Where(identity => identity.CustomerAccountId == account.Id)
@@ -135,12 +163,6 @@ public sealed class ListAdminStorefrontMembershipsQueryHandler(IAppDbContext dbC
             .ThenBy(identity => identity.Id)
             .ToListAsync(cancellationToken);
 
-        var response = new ListAccountStorefrontMembershipsResponse
-        {
-            TotalCount = totalCount,
-            Page = page,
-            PageSize = pageSize,
-        };
         response.Items.AddRange(memberships.Select(membership =>
             membership.ToAdminContractModel(account, identities)));
         return response;
@@ -245,17 +267,45 @@ public sealed class ExportAdminCustomerAccountQueryHandler(IAppDbContext dbConte
             includeDeleted: false,
             tracking: false,
             cancellationToken);
-        var memberships = await dbContext.StorefrontMemberships
+        var membershipRows = await dbContext.StorefrontMemberships
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(membership => membership.CustomerAccountId == account.Id)
             .OrderBy(membership => membership.StorefrontId)
+            .ThenBy(membership => membership.Id)
+            .Select(item => new
+            {
+                item.Id,
+                item.StorefrontId,
+                item.Status,
+                item.FirstAuthenticatedAt,
+                item.LastAuthenticatedAt,
+                item.LastActivityAt,
+            })
             .ToListAsync(cancellationToken);
+        var memberships = new MembershipExportDocument[membershipRows.Count];
+        for (var i = 0; i < membershipRows.Count; i++)
+        {
+            var item = membershipRows[i];
+            memberships[i] = new MembershipExportDocument(
+                item.Id,
+                item.StorefrontId,
+                item.Status.ToString(),
+                item.FirstAuthenticatedAt,
+                item.LastAuthenticatedAt,
+                item.LastActivityAt);
+        }
+
         var providers = await dbContext.LinkedCustomerIdentities
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(identity => identity.CustomerAccountId == account.Id)
             .OrderBy(identity => identity.ProviderKind)
+            .ThenBy(identity => identity.Id)
+            .Select(item => new ProviderExportDocument(
+                item.ProviderKind,
+                item.LinkedAt,
+                item.VerifiedAt))
             .ToListAsync(cancellationToken);
         var document = new CustomerAccountExportDocument(
             account.Id,
@@ -265,17 +315,8 @@ public sealed class ExportAdminCustomerAccountQueryHandler(IAppDbContext dbConte
             account.LastName,
             account.PreferredLocale,
             account.Status.ToString(),
-            [.. memberships.Select(item => new MembershipExportDocument(
-                item.Id,
-                item.StorefrontId,
-                item.Status.ToString(),
-                item.FirstAuthenticatedAt,
-                item.LastAuthenticatedAt,
-                item.LastActivityAt))],
-            [.. providers.Select(item => new ProviderExportDocument(
-                item.ProviderKind,
-                item.LinkedAt,
-                item.VerifiedAt))]);
+            memberships,
+            providers);
 
         return new ExportCustomerAccountResponse
         {
@@ -336,6 +377,7 @@ public sealed class DeleteAdminCustomerAccountCommandHandler(IAppDbContext dbCon
             .Include(profile => profile.Addresses)
             .Include(profile => profile.WishlistItems)
             .Include(profile => profile.ExternalIdentities)
+            .AsSplitQuery()
             .Where(profile => profile.CustomerAccountId == account.Id || profileIds.Contains(profile.Id))
             .ToListAsync(cancellationToken);
         var linkedIdentities = await dbContext.LinkedCustomerIdentities
@@ -404,16 +446,24 @@ internal static class CustomerAccountAdminSupport
             return [];
         }
 
-        var accountIds = accounts.Select(account => account.Id).ToArray();
-        var subjects = accounts.Select(account => account.IdentitySubject).ToArray();
-        var membershipAccountIds = await dbContext.StorefrontMemberships
+        var accountIds = new Guid[accounts.Count];
+        var subjects = new string[accounts.Count];
+        for (var i = 0; i < accounts.Count; i++)
+        {
+            accountIds[i] = accounts[i].Id;
+            subjects[i] = accounts[i].IdentitySubject;
+        }
+
+        var membershipCounts = await dbContext.StorefrontMemberships
             .AsNoTracking()
             .Where(membership => accountIds.Contains(membership.CustomerAccountId))
-            .Select(membership => membership.CustomerAccountId)
-            .ToListAsync(cancellationToken);
-        var membershipCounts = membershipAccountIds
-            .GroupBy(id => id)
-            .ToDictionary(group => group.Key, group => group.Count());
+            .GroupBy(membership => membership.CustomerAccountId)
+            .Select(group => new
+            {
+                AccountId = group.Key,
+                Count = group.Count(),
+            })
+            .ToDictionaryAsync(item => item.AccountId, item => item.Count, cancellationToken);
         var identities = await dbContext.LinkedCustomerIdentities
             .AsNoTracking()
             .Where(identity => accountIds.Contains(identity.CustomerAccountId))
@@ -421,8 +471,7 @@ internal static class CustomerAccountAdminSupport
             .ThenBy(identity => identity.Id)
             .ToListAsync(cancellationToken);
         var identitiesByAccount = identities
-            .GroupBy(identity => identity.CustomerAccountId)
-            .ToDictionary(group => group.Key, group => group.AsEnumerable());
+            .ToLookup(identity => identity.CustomerAccountId);
         var ambiguousSubjects = await dbContext.CustomerProfiles
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -434,10 +483,17 @@ internal static class CustomerAccountAdminSupport
             .ToListAsync(cancellationToken);
         var ambiguousSubjectSet = ambiguousSubjects.ToHashSet(StringComparer.Ordinal);
 
-        return [.. accounts.Select(account => account.ToAdminContractModel(
+        var result = new AdminCustomerAccountModel[accounts.Count];
+        for (var i = 0; i < accounts.Count; i++)
+        {
+            var account = accounts[i];
+            result[i] = account.ToAdminContractModel(
                 membershipCounts.GetValueOrDefault(account.Id),
-                identitiesByAccount.GetValueOrDefault(account.Id) ?? [],
-                ambiguousSubjectSet.Contains(account.IdentitySubject)))];
+                identitiesByAccount[account.Id],
+                ambiguousSubjectSet.Contains(account.IdentitySubject));
+        }
+
+        return result;
     }
 
     public static CustomerAccountStatusType ToDomainStatus(ContractAccountStatus status)

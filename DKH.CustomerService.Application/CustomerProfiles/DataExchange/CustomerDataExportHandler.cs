@@ -108,6 +108,7 @@ public sealed class CustomerDataExportHandler(
             .Include(c => c.ProductCollectionItems)
                 .ThenInclude(i => i.Experience!)
                     .ThenInclude(e => e.Tags)
+            .AsSplitQuery()
             .AsNoTracking();
 
         // Filter by storefrontId if provided
@@ -136,7 +137,7 @@ public sealed class CustomerDataExportHandler(
                 || (c.Email != null && EF.Functions.Like(c.Email, $"%{search}%")));
         }
 
-        query = query.OrderBy(c => c.CreationTime).ThenBy(c => c.UserId);
+        query = query.OrderBy(c => c.CreationTime).ThenBy(c => c.UserId).ThenBy(c => c.Id);
 
         return ApplyPaging(query, context);
     }

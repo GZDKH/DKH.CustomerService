@@ -22,6 +22,11 @@ public class ClearWishlistCommandHandler(ICustomerRepository repository, IAppDbC
             .ToListAsync(cancellationToken);
 
         var count = items.Count;
+        if (count == 0)
+        {
+            return new ClearWishlistResponse { ItemsRemoved = 0 };
+        }
+
         dbContext.WishlistItems.RemoveRange(items);
         await dbContext.SaveChangesAsync(cancellationToken);
 

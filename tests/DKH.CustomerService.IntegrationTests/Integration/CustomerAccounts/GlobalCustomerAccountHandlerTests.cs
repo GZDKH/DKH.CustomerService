@@ -347,6 +347,54 @@ public sealed class GlobalCustomerAccountHandlerTests
     }
 
     [Fact]
+    public async Task AdminAccountAndMembershipLists_GroupCountsAccurately_AndShortCircuitEmptyPagesAsync()
+    {
+        await using var context = CreateContext();
+        var zeroId = Guid.Parse((await EnsureAccountAsync(context, "zero-memberships")).Id.Value);
+        var multiId = Guid.Parse((await EnsureAccountAsync(context, "multi-memberships")).Id.Value);
+        context.StorefrontMemberships.AddRange(
+            StorefrontMembershipEntity.Create(multiId, Guid.NewGuid(), VerifiedAt),
+            StorefrontMembershipEntity.Create(multiId, Guid.NewGuid(), VerifiedAt.AddMinutes(1)));
+        await context.SaveChangesAsync();
+
+        var accountsHandler = new ListAdminCustomerAccountsQueryHandler(context);
+        var list = await accountsHandler.Handle(
+            new ListAdminCustomerAccountsQuery(null, null, false, 1, 20),
+            CancellationToken.None);
+
+        list.TotalCount.Should().Be(2);
+        list.Items.Should().ContainSingle(item => item.Account.Id.Value == zeroId.ToString())
+            .Which.MembershipCount.Should().Be(0);
+        list.Items.Should().ContainSingle(item => item.Account.Id.Value == multiId.ToString())
+            .Which.MembershipCount.Should().Be(2);
+
+        var emptySearch = await accountsHandler.Handle(
+            new ListAdminCustomerAccountsQuery("no-such-customer", null, false, 1, 20),
+            CancellationToken.None);
+        emptySearch.TotalCount.Should().Be(0);
+        emptySearch.Items.Should().BeEmpty();
+
+        var outOfRange = await accountsHandler.Handle(
+            new ListAdminCustomerAccountsQuery(null, null, false, 5, 20),
+            CancellationToken.None);
+        outOfRange.TotalCount.Should().Be(2);
+        outOfRange.Items.Should().BeEmpty();
+
+        var membershipsHandler = new ListAdminStorefrontMembershipsQueryHandler(context);
+        var zeroMemberships = await membershipsHandler.Handle(
+            new ListAdminStorefrontMembershipsQuery(zeroId, null, null, false, 1, 20),
+            CancellationToken.None);
+        zeroMemberships.TotalCount.Should().Be(0);
+        zeroMemberships.Items.Should().BeEmpty();
+
+        var outOfRangeMemberships = await membershipsHandler.Handle(
+            new ListAdminStorefrontMembershipsQuery(multiId, null, null, false, 5, 20),
+            CancellationToken.None);
+        outOfRangeMemberships.TotalCount.Should().Be(2);
+        outOfRangeMemberships.Items.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AdminAccountAndMembershipStatusCommands_ChangeOnlyRequestedAggregateAsync()
     {
         await using var context = CreateContext();

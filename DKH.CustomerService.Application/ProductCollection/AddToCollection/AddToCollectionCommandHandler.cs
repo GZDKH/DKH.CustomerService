@@ -14,8 +14,10 @@ public class AddToCollectionCommandHandler(IAppDbContext dbContext)
                 .ThenInclude(e => e.Observations)
             .Include(p => p.Experience!)
                 .ThenInclude(e => e.Tags)
+            .AsSplitQuery()
             .Where(p => p.CustomerId == request.CustomerId &&
                         p.ProductId == request.ProductId)
+            .OrderBy(p => p.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (existing is not null)

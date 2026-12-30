@@ -29,21 +29,32 @@ public class GetWishlistQueryHandler(ICustomerRepository repository, IAppDbConte
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var query = dbContext.WishlistItems
-            .Where(w => w.CustomerId == profile.Id)
-            .OrderByDescending(w => w.AddedAt);
+        var baseQuery = dbContext.WishlistItems
+            .AsNoTracking()
+            .Where(w => w.CustomerId == profile.Id);
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
 
         var wishlist = new WishlistModel
         {
             Pagination = PaginationHelper.CreateMetadata(totalCount, page, pageSize),
         };
+
+        if (totalCount == 0)
+        {
+            return new GetWishlistResponse
+            {
+                Wishlist = wishlist,
+            };
+        }
+
+        var items = await baseQuery
+            .OrderByDescending(w => w.AddedAt)
+            .ThenBy(w => w.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
         wishlist.Items.AddRange(items.Select(i => i.ToContractModel()));
 
         return new GetWishlistResponse
