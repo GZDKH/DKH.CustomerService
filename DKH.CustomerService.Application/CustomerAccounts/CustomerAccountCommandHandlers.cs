@@ -341,6 +341,7 @@ public sealed class DeleteStorefrontMembershipCommandHandler(IAppDbContext dbCon
                 .Include(candidate => candidate.Addresses)
                 .Include(candidate => candidate.WishlistItems)
                 .Include(candidate => candidate.ExternalIdentities)
+                .AsSplitQuery()
                 .SingleOrDefaultAsync(
                     candidate => candidate.Id == membership.LegacyCustomerProfileId.Value,
                     cancellationToken);
@@ -379,6 +380,7 @@ public sealed class DeleteCustomerAccountDataCommandHandler(IAppDbContext dbCont
             .Include(profile => profile.Addresses)
             .Include(profile => profile.WishlistItems)
             .Include(profile => profile.ExternalIdentities)
+            .AsSplitQuery()
             .Where(profile => profile.CustomerAccountId == account.Id || profileIds.Contains(profile.Id))
             .ToListAsync(cancellationToken);
         var linkedIdentities = await dbContext.LinkedCustomerIdentities

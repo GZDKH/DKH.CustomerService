@@ -39,15 +39,37 @@ public class ListCustomersQueryHandler(ICustomerRepository repository, IAppDbCon
             }
 
             var totalCount = await baseQuery.CountAsync(cancellationToken);
-            var items = await baseQuery
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync(cancellationToken);
-
             var response = new ListCustomersResponse
             {
                 Pagination = PaginationHelper.CreateMetadata(totalCount, page, pageSize),
             };
+
+            if (totalCount == 0)
+            {
+                return response;
+            }
+
+            IOrderedQueryable<CustomerProfileEntity> orderedQuery = (request.SortBy ?? string.Empty).ToUpperInvariant() switch
+            {
+                "FIRSTNAME" => request.SortDescending
+                    ? baseQuery.OrderByDescending(c => c.FirstName)
+                    : baseQuery.OrderBy(c => c.FirstName),
+                "LASTNAME" => request.SortDescending
+                    ? baseQuery.OrderByDescending(c => c.LastName)
+                    : baseQuery.OrderBy(c => c.LastName),
+                "EMAIL" => request.SortDescending
+                    ? baseQuery.OrderByDescending(c => c.Email)
+                    : baseQuery.OrderBy(c => c.Email),
+                _ => request.SortDescending
+                    ? baseQuery.OrderByDescending(c => c.CreationTime)
+                    : baseQuery.OrderBy(c => c.CreationTime),
+            };
+
+            var items = await orderedQuery
+                .ThenBy(c => c.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
 
             response.Customers.AddRange(items.Select(c => c.ToContractModel()));
 

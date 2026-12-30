@@ -14,6 +14,7 @@ public class UpdateCollectionItemCommandHandler(IAppDbContext dbContext)
                 .ThenInclude(e => e.Observations)
             .Include(p => p.Experience!)
                 .ThenInclude(e => e.Tags)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == request.ItemId, cancellationToken)
             ?? throw new RpcException(new Status(StatusCode.NotFound, "Collection item not found"));
 

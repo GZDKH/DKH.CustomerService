@@ -95,6 +95,7 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
             .Include(p => p.Addresses)
             .Include(p => p.WishlistItems)
             .Include(p => p.ExternalIdentities)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(
                 p => p.StorefrontId == storefrontId && p.UserId == userId,
                 cancellationToken);
@@ -140,7 +141,7 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var baseQuery = dbContext.CustomerProfiles.AsQueryable();
+        var baseQuery = dbContext.CustomerProfiles.AsNoTracking();
 
         // Filter by storefront only if provided (for admin, null means all storefronts)
         if (storefrontId.HasValue)
@@ -156,9 +157,14 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
             EF.Functions.Like(p.UserId, $"%{query}%"));
 
         var totalCount = await baseQuery.CountAsync(cancellationToken);
+        if (totalCount == 0)
+        {
+            return ([], 0);
+        }
 
         var items = await baseQuery
             .OrderByDescending(p => p.CreationTime)
+            .ThenBy(p => p.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -174,7 +180,7 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
         bool sortDescending,
         CancellationToken cancellationToken = default)
     {
-        var baseQuery = dbContext.CustomerProfiles.AsQueryable();
+        var baseQuery = dbContext.CustomerProfiles.AsNoTracking();
 
         // Filter by storefront only if provided (for admin, null means all storefronts)
         if (storefrontId.HasValue)
@@ -182,7 +188,13 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
             baseQuery = baseQuery.Where(p => p.StorefrontId == storefrontId.Value);
         }
 
-        baseQuery = (sortBy ?? string.Empty).ToUpperInvariant() switch
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
+        if (totalCount == 0)
+        {
+            return ([], 0);
+        }
+
+        IOrderedQueryable<CustomerProfileEntity> orderedQuery = (sortBy ?? string.Empty).ToUpperInvariant() switch
         {
             "FIRSTNAME" => sortDescending
                 ? baseQuery.OrderByDescending(p => p.FirstName)
@@ -198,9 +210,8 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
                 : baseQuery.OrderBy(p => p.CreationTime),
         };
 
-        var totalCount = await baseQuery.CountAsync(cancellationToken);
-
-        var items = await baseQuery
+        var items = await orderedQuery
+            .ThenBy(p => p.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

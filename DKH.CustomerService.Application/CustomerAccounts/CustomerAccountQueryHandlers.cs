@@ -33,13 +33,10 @@ public sealed class ListStorefrontMembershipsQueryHandler(IAppDbContext dbContex
             includeLinkedIdentities: false,
             cancellationToken);
         var (page, pageSize, skip) = CustomerAccountPagination.Normalize(request.Page, request.PageSize);
-        var query = dbContext.StorefrontMemberships
+        var baseQuery = dbContext.StorefrontMemberships
             .AsNoTracking()
-            .Where(membership => membership.CustomerAccountId == account.Id)
-            .OrderByDescending(membership => membership.LastActivityAt)
-            .ThenBy(membership => membership.Id);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.Skip(skip).Take(pageSize).ToListAsync(cancellationToken);
+            .Where(membership => membership.CustomerAccountId == account.Id);
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
 
         var response = new ListStorefrontMembershipsResponse
         {
@@ -47,6 +44,18 @@ public sealed class ListStorefrontMembershipsQueryHandler(IAppDbContext dbContex
             Page = page,
             PageSize = pageSize,
         };
+
+        if (totalCount == 0)
+        {
+            return response;
+        }
+
+        var items = await baseQuery
+            .OrderByDescending(membership => membership.LastActivityAt)
+            .ThenBy(membership => membership.Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
         response.Items.AddRange(items.Select(membership => membership.ToContractModel()));
         return response;
     }
@@ -65,13 +74,10 @@ public sealed class ListLinkedCustomerIdentitiesQueryHandler(IAppDbContext dbCon
             includeLinkedIdentities: false,
             cancellationToken);
         var (page, pageSize, skip) = CustomerAccountPagination.Normalize(request.Page, request.PageSize);
-        var query = dbContext.LinkedCustomerIdentities
+        var baseQuery = dbContext.LinkedCustomerIdentities
             .AsNoTracking()
-            .Where(identity => identity.CustomerAccountId == account.Id)
-            .OrderByDescending(identity => identity.LinkedAt)
-            .ThenBy(identity => identity.Id);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.Skip(skip).Take(pageSize).ToListAsync(cancellationToken);
+            .Where(identity => identity.CustomerAccountId == account.Id);
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
 
         var response = new ListLinkedCustomerIdentitiesResponse
         {
@@ -79,6 +85,18 @@ public sealed class ListLinkedCustomerIdentitiesQueryHandler(IAppDbContext dbCon
             Page = page,
             PageSize = pageSize,
         };
+
+        if (totalCount == 0)
+        {
+            return response;
+        }
+
+        var items = await baseQuery
+            .OrderByDescending(identity => identity.LinkedAt)
+            .ThenBy(identity => identity.Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
         response.Items.AddRange(items.Select(identity => identity.ToContractModel()));
         return response;
     }
@@ -97,14 +115,12 @@ public sealed class ListConsolidatedWishlistEntriesQueryHandler(IAppDbContext db
             includeLinkedIdentities: false,
             cancellationToken);
         var (page, pageSize, skip) = CustomerAccountPagination.Normalize(request.Page, request.PageSize);
-        var query =
+        var baseQuery =
             from item in dbContext.WishlistItems.AsNoTracking()
             join profile in dbContext.CustomerProfiles.AsNoTracking() on item.CustomerId equals profile.Id
             where profile.CustomerAccountId == account.Id
-            orderby item.AddedAt descending, item.Id
-            select new WishlistProjection(item, profile.StorefrontId);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.Skip(skip).Take(pageSize).ToListAsync(cancellationToken);
+            select new { Item = item, profile.StorefrontId };
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
 
         var response = new ListConsolidatedWishlistEntriesResponse
         {
@@ -112,14 +128,22 @@ public sealed class ListConsolidatedWishlistEntriesQueryHandler(IAppDbContext db
             Page = page,
             PageSize = pageSize,
         };
+
+        if (totalCount == 0)
+        {
+            return response;
+        }
+
+        var items = await baseQuery
+            .OrderByDescending(projection => projection.Item.AddedAt)
+            .ThenBy(projection => projection.Item.Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
         response.Items.AddRange(items.Select(item =>
             item.Item.ToConsolidatedContractModel(item.StorefrontId)));
         return response;
     }
-
-    private sealed record WishlistProjection(
-        Domain.Entities.WishlistItem.WishlistItemEntity Item,
-        Guid StorefrontId);
 }
 
 internal static class CustomerAccountPagination

@@ -19,9 +19,11 @@ public class CheckProductInWishlistQueryHandler(ICustomerRepository repository, 
         }
 
         var item = await dbContext.WishlistItems
+            .AsNoTracking()
             .Where(w => w.CustomerId == profile.Id &&
                         w.ProductId == request.ProductId &&
                         w.ProductSkuId == request.ProductSkuId)
+            .OrderBy(w => w.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (item is null)
