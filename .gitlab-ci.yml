@@ -1,15 +1,26 @@
 include:
   - project: 'gzdkh/agents/DKH.AgentRules'
-    ref: '1a3a817cee7d89089319a36ed7c9fde636863d50'
+    ref: '908a896176514fc70c1b7933bda47e52aca31e0d'
     file: '/ci/openspec-evidence.gitlab-ci.yml'
   - project: 'gzdkh/infra/DKH.Infrastructure'
-    ref: '25f556b71ce1b80bf16c4740e932e94afbdbc653'
+    ref: &ci_verify 'e5fe09d7f1211500a9903a5dd9f3fb2b78c02dd4'
     file:
       - '/ci-cd/gitlab/openspec-validation.gitlab-ci.yml'
   - project: 'gzdkh/infra/DKH.Infrastructure'
     ref: 'abacf1f7a8d01c7c4408607cf565bfe9bb75784a'
     file:
       - '/ci-cd/gitlab/dotnet-service.gitlab-ci.yml'
+  - project: 'gzdkh/infra/DKH.Infrastructure'
+    ref: *ci_verify
+    file: '/ci-cd/gitlab/dotnet/ci-only.yml'
+  - project: 'gzdkh/infra/DKH.Infrastructure'
+    ref: *ci_verify
+    file: '/ci-cd/gitlab/openspec-fast.yml'
+    rules:
+      - if: >-
+          $CI_PROJECT_ID == "11" && $CI_PROJECT_PATH == "gzdkh/services/DKH.CustomerService" &&
+          ($CI_PIPELINE_SOURCE == "merge_request_event" ||
+          ($CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH))
 
 .dotnet-build:
   variables:

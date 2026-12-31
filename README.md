@@ -59,3 +59,9 @@ dotnet run --project DKH.CustomerService.Api
 
 The shared [.NET profile](https://gitlab.xnata.com/gzdkh/infra/DKH.Infrastructure/-/blob/abacf1f7a8d01c7c4408607cf565bfe9bb75784a/docs/en/infrastructure/dotnet-test-impact.md) checks changed C# files on narrow MRs.
 Architecture tests inspect compiler evidence from other projects. The test output alone cannot provide that evidence. The native job always runs the full suite for compiler receipts. Unit selection still applies in build-test. Shared build inputs retain full coverage.
+
+### CI-only main pushes
+
+When only the root CI configuration and approved evidence change, the
+shared guard checks the diff and omits release jobs. Application changes
+retain the usual release process.
