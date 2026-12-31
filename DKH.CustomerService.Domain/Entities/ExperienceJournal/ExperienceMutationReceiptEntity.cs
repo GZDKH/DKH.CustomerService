@@ -2,16 +2,6 @@ using DKH.Platform.Domain.Entities.Auditing;
 
 namespace DKH.CustomerService.Domain.Entities.ExperienceJournal;
 
-public enum ExperienceMutationOperation
-{
-    Create = 1,
-    Update = 2,
-    Delete = 3,
-    MapTarget = 4,
-}
-
-public sealed record ExperienceMutationResult(Guid EntryId, long Revision);
-
 /// <summary>Immutable ordinary-write result; owner/lifecycle validation precedes receipt access.</summary>
 public sealed class ExperienceMutationReceiptEntity : FullAuditedEntityWithKey<Guid>
 {

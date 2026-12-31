@@ -120,5 +120,3 @@ public sealed class ExperienceEntryEntity : FullAuditedEntityWithKey<Guid>
         }
     }
 }
-
-public sealed class ExperienceRevisionConflictException() : InvalidOperationException("The saved experience revision has changed.");

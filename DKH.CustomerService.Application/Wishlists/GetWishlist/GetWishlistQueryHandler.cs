@@ -40,7 +40,8 @@ public class GetWishlistQueryHandler(ICustomerRepository repository, IAppDbConte
             Pagination = PaginationHelper.CreateMetadata(totalCount, page, pageSize),
         };
 
-        if (totalCount == 0)
+        var skip = (long)(page - 1) * pageSize;
+        if (totalCount == 0 || skip >= totalCount)
         {
             return new GetWishlistResponse
             {
@@ -51,7 +52,7 @@ public class GetWishlistQueryHandler(ICustomerRepository repository, IAppDbConte
         var items = await baseQuery
             .OrderByDescending(w => w.AddedAt)
             .ThenBy(w => w.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

@@ -29,7 +29,8 @@ public class GetCollectionQueryHandler(IAppDbContext dbContext)
             Pagination = PaginationHelper.CreateMetadata(totalCount, page, pageSize),
         };
 
-        if (totalCount == 0)
+        var skip = (long)(page - 1) * pageSize;
+        if (totalCount == 0 || skip >= totalCount)
         {
             return result;
         }
@@ -42,7 +43,7 @@ public class GetCollectionQueryHandler(IAppDbContext dbContext)
             .AsSplitQuery()
             .OrderByDescending(p => p.AddedAt)
             .ThenBy(p => p.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
