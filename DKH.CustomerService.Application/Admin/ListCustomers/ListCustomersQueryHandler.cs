@@ -44,7 +44,8 @@ public class ListCustomersQueryHandler(ICustomerRepository repository, IAppDbCon
                 Pagination = PaginationHelper.CreateMetadata(totalCount, page, pageSize),
             };
 
-            if (totalCount == 0)
+            var skip = (long)(page - 1) * pageSize;
+            if (totalCount == 0 || skip >= totalCount)
             {
                 return response;
             }
@@ -67,7 +68,7 @@ public class ListCustomersQueryHandler(ICustomerRepository repository, IAppDbCon
 
             var items = await orderedQuery
                 .ThenBy(c => c.Id)
-                .Skip((page - 1) * pageSize)
+                .Skip((int)skip)
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 

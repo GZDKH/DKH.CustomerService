@@ -3,21 +3,6 @@ using System.Diagnostics.Metrics;
 
 namespace DKH.CustomerService.Application.Observability;
 
-public enum CustomerIdentityOutcome
-{
-    Linked,
-    LinkRejected,
-    Unlinked,
-    RecoveryStarted,
-}
-
-public enum StorefrontMembershipOutcome
-{
-    FirstTouch,
-    ReturningTouch,
-    Revoked,
-}
-
 /// <summary>
 /// Privacy-safe unified-account metrics. Provider values are reduced to a bounded kind and no
 /// customer, account, Keycloak subject, provider subject, contact, or token is emitted.

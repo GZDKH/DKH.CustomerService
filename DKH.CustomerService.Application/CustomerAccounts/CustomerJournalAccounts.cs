@@ -2,8 +2,6 @@ using DKH.CustomerService.Domain.Enums;
 
 namespace DKH.CustomerService.Application.CustomerAccounts;
 
-public sealed record CustomerJournalOwner(Guid AccountId);
-
 /// <summary>Account-wide journal ownership and read-only, verified legacy linkage.</summary>
 public sealed class CustomerJournalAccounts(IAppDbContext dbContext)
 {

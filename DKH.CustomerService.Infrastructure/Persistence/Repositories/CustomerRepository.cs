@@ -157,15 +157,16 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
             EF.Functions.Like(p.UserId, $"%{query}%"));
 
         var totalCount = await baseQuery.CountAsync(cancellationToken);
-        if (totalCount == 0)
+        var skip = (long)(page - 1) * pageSize;
+        if (totalCount == 0 || (skip >= 0 && skip >= totalCount))
         {
-            return ([], 0);
+            return ([], totalCount);
         }
 
         var items = await baseQuery
             .OrderByDescending(p => p.CreationTime)
             .ThenBy(p => p.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
@@ -189,9 +190,10 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
         }
 
         var totalCount = await baseQuery.CountAsync(cancellationToken);
-        if (totalCount == 0)
+        var skip = (long)(page - 1) * pageSize;
+        if (totalCount == 0 || (skip >= 0 && skip >= totalCount))
         {
-            return ([], 0);
+            return ([], totalCount);
         }
 
         IOrderedQueryable<CustomerProfileEntity> orderedQuery = (sortBy ?? string.Empty).ToUpperInvariant() switch
@@ -212,7 +214,7 @@ public class CustomerRepository(AppDbContext dbContext) : ICustomerRepository
 
         var items = await orderedQuery
             .ThenBy(p => p.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

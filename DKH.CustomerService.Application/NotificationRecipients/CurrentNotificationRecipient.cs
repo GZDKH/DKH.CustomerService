@@ -4,23 +4,6 @@ using DKH.CustomerService.Domain.Enums;
 
 namespace DKH.CustomerService.Application.NotificationRecipients;
 
-public enum NotificationEmailEligibility
-{
-    Available = 1,
-    Disabled = 2,
-    UnverifiedProfileOverride = 3,
-    VerifiedContactUnavailable = 4
-}
-
-/// <summary>Current private DATA; canonical account identity is not a profile or user UUID.
-/// No field delegates the buyer or establishes later dispatch/provider success.</summary>
-public sealed record NotificationRecipientSnapshot(Guid CustomerProfileId, Guid StorefrontId,
-    string CanonicalIssuer, string CanonicalSubject, string Email, NotificationEmailEligibility EmailEligibility,
-    DateTimeOffset? EmailVerifiedAt, bool EmailNotificationsEnabled, bool TelegramNotificationsEnabled,
-    bool SmsNotificationsEnabled, string PreferredLanguage, DateTimeOffset ObservedAt, DateTimeOffset ReadValidUntil);
-
-public sealed class NotificationRecipientChangedException() : Exception("Current notification recipient source changed or expired.");
-
 /// <summary>Read-only owner projection. Callers supply their independent actual current service fence.
 /// Existing active binding/verified aliases are reused; no customer is provisioned or reconciled.</summary>
 public sealed class CurrentNotificationRecipient(IAppDbContext db, CurrentActiveProfileBinding bindings, TimeProvider clock)

@@ -2,12 +2,6 @@ using System.Globalization;
 
 namespace DKH.CustomerService.Domain.ValueObjects;
 
-public enum ExperienceTimePrecision
-{
-    DateOnly = 1,
-    LocalTime = 2,
-}
-
 /// <summary>The author's chosen calendar value, independent of audit timestamps.</summary>
 public sealed record ExperienceOccurrence
 {
