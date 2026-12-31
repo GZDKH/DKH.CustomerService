@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "delivery_owner": "DKH.CustomerService #78",
+  "stage": "implementation",
+  "next_action": "Verify the exact GitLab MR and main pipelines.",
+  "tasks": {
+    "1.1": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "review",
+          "path": "docs/security-reviews/ci-only-release.json"
+        }
+      ]
+    },
+    "1.2": {
+      "state": "verified",
+      "evidence": [
+        {
+          "kind": "review",
+          "path": "docs/security-reviews/ci-only-release.json"
+        }
+      ]
+    }
+  }
+}
