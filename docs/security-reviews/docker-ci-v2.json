@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "method": "focused-review",
+  "result": "passed",
+  "capability_unavailable": true,
+  "base_sha": "49576d4610b98e805cd4c757d5a47bb309f3d5b7",
+  "reviewed_blobs": {
+    ".gitlab-ci.yml": "2c07c2e612520f7914359c15815e5b20d8d32e1d",
+    "DKH.CustomerService.Api/Dockerfile": "d3cc7ad8b6ea462404917e69df181d2d9b1ec350",
+    ".docker-scripts/configure-github-nuget.sh": "deleted",
+    ".docker-scripts/configure-gitlab-nuget.sh": "deleted",
+    ".docker-scripts/configure-npm-registry.sh": "deleted",
+    ".docker-scripts/configure-nuget-auth.sh": "deleted",
+    ".docker-scripts/configure-nuget-restore.sh": "deleted",
+    ".docker-scripts/configure-nuget-sources.sh": "deleted"
+  },
+  "checks": [
+    {
+      "result": "passed",
+      "evidence": "All six removed .docker-scripts blobs match Infrastructure ffca73b6 scripts/docker. BuildKit secret mounts, base images, USER, EXPOSE and ENTRYPOINT are unchanged. The helper stage is pinned by digest and only publish layers enter the runtime."
+    },
+    {
+      "result": "passed",
+      "evidence": "GitLab CI Lint preserved the regular main jobs and conditions. The narrow verify-ci-only include test retained validation jobs and zero release jobs. Compared protected main A71 admission rules, runner tags and both evidence paths. Checked independent native targets, mandatory integration checks and Docker cache import."
+    },
+    {
+      "result": "passed",
+      "evidence": "Validated 180 Linux x64 publish files on 49576d46. Split and merged paths, SHA256 and file modes agree."
+    }
+  ]
+}

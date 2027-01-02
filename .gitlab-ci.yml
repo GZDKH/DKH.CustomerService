@@ -3,38 +3,40 @@ include:
     ref: '908a896176514fc70c1b7933bda47e52aca31e0d'
     file: '/ci/openspec-evidence.gitlab-ci.yml'
   - project: 'gzdkh/infra/DKH.Infrastructure'
-    ref: &ci_verify 'e5fe09d7f1211500a9903a5dd9f3fb2b78c02dd4'
-    file:
-      - '/ci-cd/gitlab/openspec-validation.gitlab-ci.yml'
+    ref: &v2 'ffca73b6fe45f387b2bf96de9390ef06959732d9'
+    file: '/ci-cd/gitlab/v2/dotnet-service.yml'
+    inputs:
+      integration_template: '.dotnet-integration-test'
+      compose_service_name: 'customer-service'
   - project: 'gzdkh/infra/DKH.Infrastructure'
-    ref: 'abacf1f7a8d01c7c4408607cf565bfe9bb75784a'
-    file:
-      - '/ci-cd/gitlab/dotnet-service.gitlab-ci.yml'
-  - project: 'gzdkh/infra/DKH.Infrastructure'
-    ref: *ci_verify
-    file: '/ci-cd/gitlab/dotnet/ci-only.yml'
-  - project: 'gzdkh/infra/DKH.Infrastructure'
-    ref: *ci_verify
+    ref: *v2
     file: '/ci-cd/gitlab/openspec-fast.yml'
     rules:
       - if: >-
           $CI_PROJECT_ID == "11" && $CI_PROJECT_PATH == "gzdkh/services/DKH.CustomerService" &&
           ($CI_PIPELINE_SOURCE == "merge_request_event" ||
           ($CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH))
+  - project: 'gzdkh/infra/DKH.Infrastructure'
+    ref: *v2
+    file: '/ci-cd/gitlab/dotnet/ci-only.yml'
 
 .dotnet-build:
   variables:
     DKH_DOTNET_EF_VERSION: "11.0.1"
 
-variables:
-  COMPOSE_SERVICE_NAME: "customer-service"
-
+# A71 verifies project-level bin/Release DLLs, PDBs and obj/Release references.
+# The test-only archive omits those files. Build native targets alongside unit tests.
 build-test:
-  extends: [.dotnet-build-test, .dotnet11-preinstalled]
+  variables:
+    DKH_REUSE_RELEASE: "0"
+  artifacts: null
 
 integration-test:
-  extends: [.dotnet-integration-test, .dotnet11-preinstalled]
+  needs: null
+  parallel: null
   tags: [dkh, dkh-dotnet-build]
+  variables:
+    DKH_REUSE_RELEASE: "0"
   rules:
     - !reference [.dotnet-native-admission, rules]
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PROJECT_PATH == "gzdkh/services/DKH.CustomerService"'
