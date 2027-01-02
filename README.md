@@ -57,7 +57,7 @@ dotnet run --project DKH.CustomerService.Api
 
 ## Merge request checks
 
-The shared [.NET profile](https://gitlab.xnata.com/gzdkh/infra/DKH.Infrastructure/-/blob/abacf1f7a8d01c7c4408607cf565bfe9bb75784a/docs/en/infrastructure/dotnet-test-impact.md) checks changed C# files on narrow MRs.
+The shared [.NET profile](https://gitlab.xnata.com/gzdkh/infra/DKH.Infrastructure/-/blob/ffca73b6fe45f387b2bf96de9390ef06959732d9/docs/en/infrastructure/dotnet-test-impact.md) checks changed C# files on narrow MRs.
 Architecture tests inspect compiler evidence from other projects. The test output alone cannot provide that evidence. The native job always runs the full suite for compiler receipts. Unit selection still applies in build-test. Shared build inputs retain full coverage.
 
 ### CI-only main pushes
@@ -65,3 +65,14 @@ Architecture tests inspect compiler evidence from other projects. The test outpu
 When only the root CI configuration and approved evidence change, the
 shared guard checks the diff and omits release jobs. Application changes
 retain the usual release process.
+
+## Docker packaging and native checks
+
+The CI v2 service profile reads the shared package helpers from a digest-pinned
+Infrastructure image. Local Docker builds require registry read access. The
+runtime image copies stable dependencies first and application files last.
+
+The native job builds integration targets in parallel with the MR unit job.
+A71 requires each referenced project’s DLL, PDB and reference assembly.
+The shared test archive does not include those files, so this service disables
+archive transfer and checks both compiler evidence files on protected main.
